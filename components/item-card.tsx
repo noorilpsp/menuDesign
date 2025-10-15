@@ -1,0 +1,458 @@
+"use client"
+
+import type React from "react"
+
+import { useState } from "react"
+import Image from "next/image"
+import { Card } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Badge } from "@/components/ui/badge"
+import { StatusChip } from "@/components/status-chip"
+import { PriceBadge } from "@/components/price-badge"
+import { TagChip } from "@/components/tag-chip"
+import { MoreVertical, Edit, Copy, Eye, Trash2 } from "lucide-react"
+import { cn } from "@/lib/utils"
+import type { MenuItem } from "@/types/menu-item"
+
+interface ItemCardProps {
+  item: MenuItem
+  variant: "grid" | "list" | "mobile"
+  isSelected?: boolean
+  selectionMode?: boolean // Added selectionMode prop to show checkboxes on hover
+  onSelect?: (id: string) => void
+  onClick?: (id: string) => void
+  onQuickAction?: (id: string, action: string) => void
+}
+
+export function ItemCard({
+  item,
+  variant,
+  isSelected = false,
+  selectionMode = false, // Default to false
+  onSelect,
+  onClick,
+  onQuickAction,
+}: ItemCardProps) {
+  const [imageHovered, setImageHovered] = useState(false)
+  const [cardHovered, setCardHovered] = useState(false) // Track card hover state
+  const isSoldOut = item.status === "soldout"
+
+  const handleCardClick = (e: React.MouseEvent) => {
+    // Don't trigger onClick if clicking on interactive elements
+    const target = e.target as HTMLElement
+    if (target.closest("button") || target.closest("[role=checkbox]") || target.closest("[data-dropdown-trigger]")) {
+      return
+    }
+    onClick?.(item.id)
+  }
+
+  const handleQuickAction = (action: string) => {
+    onQuickAction?.(item.id, action)
+  }
+
+  const showCheckbox = selectionMode || cardHovered || isSelected
+
+  // Grid Variant (Desktop ≥1024px)
+  if (variant === "grid") {
+    return (
+      <Card
+        className={cn(
+          "w-[300px] overflow-hidden rounded-xl border transition-all duration-200 hover:shadow-lg cursor-pointer",
+          isSelected && "border-2 border-orange-500 bg-orange-50 scale-[0.98]", // Added scale effect
+          isSoldOut && "opacity-70",
+          selectionMode && "hover:border-orange-300", // Hover effect in selection mode
+        )}
+        onClick={handleCardClick}
+        onMouseEnter={() => setCardHovered(true)} // Track hover
+        onMouseLeave={() => setCardHovered(false)} // Track hover
+      >
+        {/* Image Section */}
+        <div
+          className="relative aspect-square overflow-hidden"
+          onMouseEnter={() => setImageHovered(true)}
+          onMouseLeave={() => setImageHovered(false)}
+        >
+          <Image
+            src={item.image || "/placeholder.svg?height=300&width=300"}
+            alt={item.name}
+            fill
+            className={cn(
+              "object-cover transition-transform duration-300",
+              imageHovered && "scale-105",
+              isSoldOut && "grayscale",
+            )}
+            loading="lazy"
+          />
+
+          {/* Status Chip - Top Right */}
+          <div className="absolute top-2 right-2">
+            <StatusChip status={item.status} size="sm" />
+          </div>
+
+          {/* Sold Out Overlay */}
+          {isSoldOut && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60">
+              <div className="bg-red-600 text-white px-4 py-2 rounded-lg font-semibold text-lg">Sold Out</div>
+              {item.soldOutUntil && (
+                <div className="text-white text-sm mt-2">Until: {new Date(item.soldOutUntil).toLocaleDateString()}</div>
+              )}
+            </div>
+          )}
+
+          {/* Quick Actions Overlay - Shows on Hover */}
+          {imageHovered &&
+            !isSoldOut &&
+            !selectionMode && ( // Hide in selection mode
+              <div className="absolute inset-0 bg-black/60 flex items-center justify-center gap-4 transition-opacity duration-200">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleQuickAction("edit")
+                  }}
+                  className="p-3 bg-white rounded-full hover:bg-gray-100 transition-colors"
+                  aria-label="Edit item"
+                >
+                  <Edit className="w-5 h-5 text-gray-900" />
+                </button>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleQuickAction("preview")
+                  }}
+                  className="p-3 bg-white rounded-full hover:bg-gray-100 transition-colors"
+                  aria-label="Preview item"
+                >
+                  <Eye className="w-5 h-5 text-gray-900" />
+                </button>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleQuickAction("duplicate")
+                  }}
+                  className="p-3 bg-white rounded-full hover:bg-gray-100 transition-colors"
+                  aria-label="Duplicate item"
+                >
+                  <Copy className="w-5 h-5 text-gray-900" />
+                </button>
+              </div>
+            )}
+
+          {/* Checkbox - Top Left */}
+          {onSelect && showCheckbox && (
+            <div
+              className={cn(
+                "absolute top-2 left-2 transition-all duration-150",
+                !isSelected && !cardHovered && "opacity-0 scale-80",
+              )}
+            >
+              <Checkbox
+                checked={isSelected}
+                onCheckedChange={() => onSelect(item.id)}
+                aria-label={`Select ${item.name}`}
+                className="bg-white border-2 border-gray-300 data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500 w-5 h-5"
+                onClick={(e) => e.stopPropagation()}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Content Section */}
+        <div className="p-4 space-y-3">
+          {/* Name */}
+          <h3 className="text-lg font-semibold text-gray-900 line-clamp-2">{item.name}</h3>
+
+          {/* Description */}
+          {item.description && <p className="text-sm text-gray-600 line-clamp-2">{item.description}</p>}
+
+          {/* Tags */}
+          <div className="flex flex-wrap gap-1.5">
+            {item.tags.slice(0, 3).map((tag, index) => (
+              <TagChip key={index} label={tag.label} variant={tag.variant} />
+            ))}
+            {item.tags.length > 3 && (
+              <Badge variant="secondary" className="text-xs">
+                +{item.tags.length - 3} more
+              </Badge>
+            )}
+          </div>
+
+          {/* Footer */}
+          <div className="flex items-center justify-between pt-2">
+            <PriceBadge price={item.price} currency={item.currency} />
+
+            {/* Actions Menu */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild data-dropdown-trigger>
+                <button
+                  className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                  aria-label="More actions"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <MoreVertical className="w-5 h-5 text-gray-600" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => handleQuickAction("view")}>
+                  <Eye className="w-4 h-4 mr-2" />
+                  View Details
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleQuickAction("edit")}>
+                  <Edit className="w-4 h-4 mr-2" />
+                  Edit
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleQuickAction("duplicate")}>
+                  <Copy className="w-4 h-4 mr-2" />
+                  Duplicate
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => handleQuickAction(isSoldOut ? "mark-live" : "mark-soldout")}>
+                  {isSoldOut ? "Mark Live" : "Mark Sold Out"}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => handleQuickAction("delete")}
+                  className="text-red-600 focus:text-red-600"
+                >
+                  <Trash2 className="w-4 h-4 mr-2" />
+                  Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+      </Card>
+    )
+  }
+
+  // List Variant (Tablet 768-1023px)
+  if (variant === "list") {
+    return (
+      <Card
+        className={cn(
+          "w-full overflow-hidden rounded-lg border transition-all duration-200 hover:shadow-md cursor-pointer",
+          isSelected && "border-2 border-orange-500 bg-orange-50 scale-[0.98]", // Added scale effect
+          isSoldOut && "opacity-70",
+          selectionMode && "hover:border-orange-300", // Hover effect in selection mode
+        )}
+        onClick={handleCardClick}
+        onMouseEnter={() => setCardHovered(true)} // Track hover
+        onMouseLeave={() => setCardHovered(false)} // Track hover
+      >
+        <div className="flex items-center p-4 gap-4">
+          {/* Checkbox */}
+          {onSelect && (
+            <div className={cn("transition-all duration-150", !showCheckbox && "opacity-0 scale-80")}>
+              <Checkbox
+                checked={isSelected}
+                onCheckedChange={() => onSelect(item.id)}
+                aria-label={`Select ${item.name}`}
+                className="border-2 border-gray-300 data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500 w-5 h-5"
+              />
+            </div>
+          )}
+
+          {/* Thumbnail */}
+          <div className="relative w-16 h-16 flex-shrink-0 rounded-lg overflow-hidden">
+            <Image
+              src={item.image || "/placeholder.svg?height=64&width=64"}
+              alt={item.name}
+              fill
+              className={cn("object-cover", isSoldOut && "grayscale")}
+              loading="lazy"
+            />
+            {isSoldOut && (
+              <div className="absolute inset-0 bg-red-600/80 flex items-center justify-center">
+                <span className="text-white text-xs font-bold">SOLD</span>
+              </div>
+            )}
+          </div>
+
+          {/* Content */}
+          <div className="flex-1 min-w-0 space-y-1">
+            <h3 className="text-base font-semibold text-gray-900 truncate">{item.name}</h3>
+            {item.description && <p className="text-sm text-gray-600 truncate">{item.description}</p>}
+            <div className="flex items-center gap-2">
+              <Badge variant="outline" className="text-xs">
+                {item.category}
+              </Badge>
+              {item.tags.slice(0, 2).map((tag, index) => (
+                <TagChip key={index} label={tag.label} variant={tag.variant} />
+              ))}
+            </div>
+          </div>
+
+          {/* Price and Status */}
+          <div className="flex-shrink-0 flex flex-col items-end gap-2">
+            <StatusChip status={item.status} size="sm" />
+            <PriceBadge price={item.price} currency={item.currency} />
+          </div>
+
+          {/* Actions Menu */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild data-dropdown-trigger>
+              <button
+                className="flex-shrink-0 p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                aria-label="More actions"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <MoreVertical className="w-5 h-5 text-gray-600" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => handleQuickAction("view")}>
+                <Eye className="w-4 h-4 mr-2" />
+                View Details
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleQuickAction("edit")}>
+                <Edit className="w-4 h-4 mr-2" />
+                Edit
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleQuickAction("duplicate")}>
+                <Copy className="w-4 h-4 mr-2" />
+                Duplicate
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => handleQuickAction(isSoldOut ? "mark-live" : "mark-soldout")}>
+                {isSoldOut ? "Mark Live" : "Mark Sold Out"}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => handleQuickAction("delete")} className="text-red-600 focus:text-red-600">
+                <Trash2 className="w-4 h-4 mr-2" />
+                Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </Card>
+    )
+  }
+
+  // Mobile Variant (<768px)
+  return (
+    <Card
+      className={cn(
+        "w-full overflow-hidden rounded-xl border transition-all duration-200",
+        isSelected && "border-2 border-orange-500 bg-orange-50 scale-[0.98]", // Added scale effect
+        isSoldOut && "opacity-70",
+      )}
+      onClick={handleCardClick}
+    >
+      {/* Image Section */}
+      <div className="relative aspect-video overflow-hidden">
+        <Image
+          src={item.image || "/placeholder.svg?height=400&width=600"}
+          alt={item.name}
+          fill
+          className={cn("object-cover", isSoldOut && "grayscale")}
+          loading="lazy"
+        />
+
+        {/* Status Chip - Top Right */}
+        <div className="absolute top-2 right-2">
+          <StatusChip status={item.status} size="sm" />
+        </div>
+
+        {/* Sold Out Overlay */}
+        {isSoldOut && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60">
+            <div className="bg-red-600 text-white px-4 py-2 rounded-lg font-semibold text-lg">Sold Out</div>
+            {item.soldOutUntil && (
+              <div className="text-white text-sm mt-2">Until: {new Date(item.soldOutUntil).toLocaleDateString()}</div>
+            )}
+          </div>
+        )}
+
+        {/* Checkbox - Top Left */}
+        {onSelect && showCheckbox && (
+          <div
+            className={cn(
+              "absolute top-2 left-2 transition-all duration-150",
+              !isSelected && !cardHovered && "opacity-0 scale-80",
+            )}
+          >
+            <Checkbox
+              checked={isSelected}
+              onCheckedChange={() => onSelect(item.id)}
+              aria-label={`Select ${item.name}`}
+              className="bg-white border-2 border-gray-300 data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500 w-5 h-5"
+              onClick={(e) => e.stopPropagation()}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Content Section */}
+      <div className="p-4 space-y-4">
+        {/* Name */}
+        <h3 className="text-xl font-semibold text-gray-900 line-clamp-2">{item.name}</h3>
+
+        {/* Description */}
+        {item.description && <p className="text-sm text-gray-600 line-clamp-3">{item.description}</p>}
+
+        {/* Price */}
+        <div className="flex items-center justify-between">
+          <PriceBadge price={item.price} currency={item.currency} />
+          <Badge variant="outline">{item.category}</Badge>
+        </div>
+
+        {/* Tags - Horizontal Scroll */}
+        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+          {item.tags.map((tag, index) => (
+            <TagChip key={index} label={tag.label} variant={tag.variant} />
+          ))}
+        </div>
+
+        {/* Action Buttons */}
+        <div className="flex gap-2 pt-2">
+          <button
+            onClick={(e) => {
+              e.stopPropagation()
+              handleQuickAction("edit")
+            }}
+            className="flex-1 h-14 bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-medium transition-colors flex items-center justify-center gap-2"
+          >
+            <Edit className="w-5 h-5" />
+            Edit
+          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild data-dropdown-trigger>
+              <button
+                className="h-14 px-6 border border-gray-300 hover:bg-gray-50 rounded-lg transition-colors flex items-center justify-center"
+                aria-label="More actions"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <MoreVertical className="w-5 h-5 text-gray-600" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => handleQuickAction("view")}>
+                <Eye className="w-4 h-4 mr-2" />
+                View Details
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleQuickAction("duplicate")}>
+                <Copy className="w-4 h-4 mr-2" />
+                Duplicate
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => handleQuickAction(isSoldOut ? "mark-live" : "mark-soldout")}>
+                {isSoldOut ? "Mark Live" : "Mark Sold Out"}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => handleQuickAction("delete")} className="text-red-600 focus:text-red-600">
+                <Trash2 className="w-4 h-4 mr-2" />
+                Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+    </Card>
+  )
+}

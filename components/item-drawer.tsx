@@ -1,0 +1,604 @@
+"use client"
+
+import * as React from "react"
+import { useForm } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import * as z from "zod"
+import { X, MoreVertical, Upload, AlertCircle, Settings2, GripVertical, Plus, Trash2, Check } from "lucide-react"
+import { Sheet, SheetContent, SheetTitle, SheetFooter } from "@/components/ui/sheet"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { Label } from "@/components/ui/label"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Separator } from "@/components/ui/separator"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { cn } from "@/lib/utils"
+import type { MenuItem } from "@/types/menu-item"
+
+const menuItemSchema = z.object({
+  name: z.string().min(1, "Name is required").max(50),
+  description: z.string().max(260).optional(),
+  price: z.number().min(0),
+  currency: z.string(),
+  image: z.string().optional(),
+  status: z.enum(["live", "draft", "hidden", "soldout"]),
+  categories: z.array(z.string()).min(1, "At least one category is required"),
+  tags: z.array(z.string()),
+  dietaryTags: z.array(z.enum(["vegetarian", "vegan", "gluten-free"])),
+  customizationGroups: z.array(z.string()),
+  availabilityMode: z.enum(["menu-hours", "custom"]),
+  soldOutUntil: z.date().nullable().optional(),
+  nutrition: z
+    .object({
+      calories: z.number().optional(),
+      allergens: z.array(z.string()).optional(),
+    })
+    .optional(),
+})
+
+interface ItemDrawerProps {
+  item: MenuItem | null
+  isOpen: boolean
+  onClose: () => void
+  onSave: (item: MenuItem) => void
+  onDelete: (id: string) => void
+}
+
+export function ItemDrawer({ item, isOpen, onClose, onSave, onDelete }: ItemDrawerProps) {
+  const [activeTab, setActiveTab] = React.useState("basic")
+  const [isSaving, setIsSaving] = React.useState(false)
+  const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false)
+
+  const form = useForm<MenuItem>({
+    resolver: zodResolver(menuItemSchema),
+    defaultValues: item || {
+      id: "",
+      name: "",
+      description: "",
+      price: 0,
+      currency: "USD",
+      status: "draft",
+      categories: [],
+      tags: [],
+      dietaryTags: [],
+      customizationGroups: [],
+      availabilityMode: "menu-hours",
+      nutrition: {},
+    },
+  })
+
+  const {
+    formState: { isDirty },
+  } = form
+
+  // Auto-save every 30 seconds
+  React.useEffect(() => {
+    if (!isDirty || !item) return
+
+    const interval = setInterval(() => {
+      console.log("[v0] Auto-saving draft...")
+      // Auto-save logic would go here
+    }, 30000)
+
+    return () => clearInterval(interval)
+  }, [isDirty, item])
+
+  // Reset form when item changes
+  React.useEffect(() => {
+    if (item) {
+      form.reset(item)
+    }
+  }, [item, form])
+
+  const handleClose = () => {
+    if (isDirty) {
+      const confirmed = window.confirm("You have unsaved changes. Are you sure you want to close?")
+      if (!confirmed) return
+    }
+    onClose()
+  }
+
+  const handleSave = async (status: "draft" | "live") => {
+    setIsSaving(true)
+    try {
+      const values = form.getValues()
+      await onSave({ ...values, status })
+      form.reset(values)
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  const handleDelete = () => {
+    if (item) {
+      onDelete(item.id)
+      onClose()
+    }
+  }
+
+  const nameValue = form.watch("name")
+  const descriptionValue = form.watch("description")
+  const statusValue = form.watch("status")
+  const availabilityModeValue = form.watch("availabilityMode")
+  const dietaryTagsValue = form.watch("dietaryTags")
+  const tagsValue = form.watch("tags")
+
+  return (
+    <Sheet open={isOpen} onOpenChange={handleClose}>
+      <SheetContent
+        side="right"
+        className={cn("w-full p-0 sm:max-w-[480px]", "md:w-[480px]", "max-md:h-[85vh] max-md:rounded-t-3xl")}
+      >
+        {/* Header */}
+        <div className="sticky top-0 z-10 border-b bg-white">
+          <div className="flex items-center justify-between px-6 py-4">
+            <div className="flex items-center gap-3">
+              <Button variant="ghost" size="icon" onClick={handleClose} className="size-8">
+                <X className="size-4" />
+              </Button>
+              <SheetTitle className="text-lg font-semibold">{item ? "Edit Item" : "New Item"}</SheetTitle>
+            </div>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="size-8">
+                  <MoreVertical className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem>Duplicate Item</DropdownMenuItem>
+                <DropdownMenuItem>View History</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="text-red-600" onClick={() => setShowDeleteConfirm(true)}>
+                  Delete Item
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+
+          {/* Unsaved Changes Banner */}
+          {isDirty && (
+            <div className="flex items-center gap-3 border-b border-amber-200 bg-amber-50 px-6 py-3">
+              <AlertCircle className="size-4 text-amber-600" />
+              <span className="flex-1 text-sm text-amber-900">You have unsaved changes</span>
+              <div className="flex gap-2">
+                <Button variant="ghost" size="sm" onClick={() => form.reset()}>
+                  Discard
+                </Button>
+                <Button size="sm" onClick={() => handleSave("draft")} disabled={isSaving}>
+                  Save
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Tabs */}
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col h-full">
+          <div className="sticky top-[73px] z-10 border-b bg-white">
+            <TabsList className="w-full justify-start rounded-none border-0 bg-transparent p-0">
+              <TabsTrigger
+                value="basic"
+                className="rounded-none border-b-2 border-transparent data-[state=active]:border-orange-500 data-[state=active]:text-orange-600"
+              >
+                Basic
+              </TabsTrigger>
+              <TabsTrigger
+                value="customizations"
+                className="rounded-none border-b-2 border-transparent data-[state=active]:border-orange-500 data-[state=active]:text-orange-600"
+              >
+                Customizations
+              </TabsTrigger>
+              <TabsTrigger
+                value="availability"
+                className="rounded-none border-b-2 border-transparent data-[state=active]:border-orange-500 data-[state=active]:text-orange-600"
+              >
+                Availability
+              </TabsTrigger>
+            </TabsList>
+          </div>
+
+          <ScrollArea className="flex-1">
+            <div className="p-6">
+              {/* TAB 1: BASIC */}
+              <TabsContent value="basic" className="mt-0 space-y-6">
+                {/* Photo Upload */}
+                <div className="space-y-2">
+                  <Label>Photo</Label>
+                  <div className="flex flex-col items-center gap-3">
+                    <div className="relative aspect-square w-48 overflow-hidden rounded-lg border-2 border-dashed border-gray-300 bg-gray-50">
+                      {form.watch("image") ? (
+                        <img
+                          src={form.watch("image") || "/placeholder.svg"}
+                          alt="Item preview"
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex size-full items-center justify-center">
+                          <Upload className="size-8 text-gray-400" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex gap-2">
+                      <Button variant="outline" size="sm">
+                        <Upload className="mr-2 size-4" />
+                        Change Photo
+                      </Button>
+                      {form.watch("image") && (
+                        <Button variant="outline" size="sm" onClick={() => form.setValue("image", "")}>
+                          <Trash2 className="mr-2 size-4" />
+                          Remove
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <Separator />
+
+                {/* Item Information */}
+                <div className="space-y-4">
+                  <h3 className="font-semibold">Item Information</h3>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="name">Name *</Label>
+                    <Input id="name" placeholder="e.g., Caesar Salad" {...form.register("name")} />
+                    <div className="flex justify-between text-xs text-gray-500">
+                      <span>{form.formState.errors.name?.message}</span>
+                      <span>{nameValue?.length || 0}/50</span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="description">Description</Label>
+                    <Textarea
+                      id="description"
+                      rows={4}
+                      placeholder="Describe ingredients, portion size..."
+                      {...form.register("description")}
+                    />
+                    <div className="flex justify-between text-xs text-gray-500">
+                      <span>Best descriptions are 140-260 characters</span>
+                      <span>{descriptionValue?.length || 0}/260</span>
+                    </div>
+                  </div>
+                </div>
+
+                <Separator />
+
+                {/* Pricing */}
+                <div className="space-y-4">
+                  <h3 className="font-semibold">Pricing</h3>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="price">Price *</Label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">$</span>
+                      <Input
+                        id="price"
+                        type="number"
+                        step="0.01"
+                        className="pl-7"
+                        {...form.register("price", { valueAsNumber: true })}
+                      />
+                    </div>
+                    <p className="text-xs text-gray-500">Base price for this item</p>
+                  </div>
+                </div>
+
+                <Separator />
+
+                {/* Categories */}
+                <div className="space-y-4">
+                  <h3 className="font-semibold">Categories *</h3>
+                  <p className="text-sm text-gray-600">Select at least one category</p>
+                  {form.watch("categories")?.length === 0 && (
+                    <div className="flex items-center gap-2 rounded-md bg-amber-50 p-3 text-sm text-amber-900">
+                      <AlertCircle className="size-4" />
+                      Item won't be visible to customers without a category
+                    </div>
+                  )}
+                  {/* Category selection would go here */}
+                </div>
+
+                <Separator />
+
+                {/* Tags */}
+                <div className="space-y-4">
+                  <h3 className="font-semibold">Tags</h3>
+
+                  <div className="space-y-3">
+                    <Label>Dietary Tags</Label>
+                    <div className="flex flex-wrap gap-2">
+                      {(["vegetarian", "vegan", "gluten-free"] as const).map((tag) => (
+                        <Button
+                          key={tag}
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className={cn(
+                            dietaryTagsValue?.includes(tag) && "border-green-500 bg-green-100 text-green-700",
+                          )}
+                          onClick={() => {
+                            const current = dietaryTagsValue || []
+                            if (current.includes(tag)) {
+                              form.setValue(
+                                "dietaryTags",
+                                current.filter((t) => t !== tag),
+                              )
+                            } else {
+                              form.setValue("dietaryTags", [...current, tag])
+                            }
+                          }}
+                        >
+                          {dietaryTagsValue?.includes(tag) && <Check className="mr-1 size-3" />}
+                          {tag.charAt(0).toUpperCase() + tag.slice(1)}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <Label>Attributes</Label>
+                    <div className="flex flex-wrap gap-2">
+                      {[
+                        { value: "spicy", label: "Spicy 🌶️" },
+                        { value: "popular", label: "Popular 🔥" },
+                        { value: "new", label: "New ✨" },
+                        { value: "chef-pick", label: "Chef's Pick 👨‍🍳" },
+                      ].map((tag) => (
+                        <Button
+                          key={tag.value}
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className={cn(
+                            tagsValue?.includes(tag.value) && "border-orange-500 bg-orange-100 text-orange-700",
+                          )}
+                          onClick={() => {
+                            const current = tagsValue || []
+                            if (current.includes(tag.value)) {
+                              form.setValue(
+                                "tags",
+                                current.filter((t) => t !== tag.value),
+                              )
+                            } else {
+                              form.setValue("tags", [...current, tag.value])
+                            }
+                          }}
+                        >
+                          {tagsValue?.includes(tag.value) && <Check className="mr-1 size-3" />}
+                          {tag.label}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <Separator />
+
+                {/* Nutrition */}
+                <div className="space-y-4">
+                  <h3 className="font-semibold">Nutrition (Optional)</h3>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="calories">Calories</Label>
+                    <Input
+                      id="calories"
+                      type="number"
+                      placeholder="e.g., 350"
+                      value={form.watch("nutrition.calories") || ""}
+                      onChange={(e) =>
+                        form.setValue("nutrition.calories", Number.parseInt(e.target.value) || undefined)
+                      }
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>Allergens</Label>
+                    <div className="flex flex-wrap gap-2">
+                      {["Nuts", "Dairy", "Shellfish", "Gluten", "Soy", "Eggs"].map((allergen) => {
+                        const allergens = form.watch("nutrition.allergens") || []
+                        const isSelected = allergens.includes(allergen.toLowerCase())
+
+                        return (
+                          <Button
+                            key={allergen}
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className={cn(isSelected && "border-red-500 bg-red-50 text-red-700")}
+                            onClick={() => {
+                              if (isSelected) {
+                                form.setValue(
+                                  "nutrition.allergens",
+                                  allergens.filter((a) => a !== allergen.toLowerCase()),
+                                )
+                              } else {
+                                form.setValue("nutrition.allergens", [...allergens, allergen.toLowerCase()])
+                              }
+                            }}
+                          >
+                            {isSelected && <Check className="mr-1 size-3" />}
+                            {allergen}
+                          </Button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </TabsContent>
+
+              {/* TAB 2: CUSTOMIZATIONS */}
+              <TabsContent value="customizations" className="mt-0 space-y-6">
+                {form.watch("customizationGroups")?.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-12 text-center">
+                    <Settings2 className="mb-4 size-12 text-gray-400" />
+                    <h3 className="mb-2 text-lg font-semibold">No customizations attached</h3>
+                    <p className="mb-6 text-sm text-gray-600">
+                      Add customization groups to let customers personalize this item
+                    </p>
+                    <Button>
+                      <Plus className="mr-2 size-4" />
+                      Attach First Group
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {form.watch("customizationGroups")?.map((group, index) => (
+                      <div key={index} className="rounded-lg border p-4 hover:border-gray-300 hover:bg-gray-50">
+                        <div className="flex items-start gap-3">
+                          <GripVertical className="mt-1 size-5 text-gray-400" />
+                          <div className="flex-1">
+                            <div className="flex items-center justify-between">
+                              <h4 className="font-semibold">{group}</h4>
+                              <div className="flex gap-1">
+                                <Button variant="ghost" size="icon" className="size-8">
+                                  <Settings2 className="size-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="size-8"
+                                  onClick={() => {
+                                    const groups = form.watch("customizationGroups")
+                                    form.setValue(
+                                      "customizationGroups",
+                                      groups.filter((_, i) => i !== index),
+                                    )
+                                  }}
+                                >
+                                  <X className="size-4" />
+                                </Button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                    <Button variant="outline" className="w-full bg-transparent">
+                      <Plus className="mr-2 size-4" />
+                      Attach Customization Group
+                    </Button>
+                  </div>
+                )}
+              </TabsContent>
+
+              {/* TAB 3: AVAILABILITY */}
+              <TabsContent value="availability" className="mt-0 space-y-6">
+                {/* Schedule */}
+                <div className="space-y-4">
+                  <h3 className="font-semibold">Schedule</h3>
+
+                  <RadioGroup
+                    value={availabilityModeValue}
+                    onValueChange={(value: "menu-hours" | "custom") => form.setValue("availabilityMode", value)}
+                  >
+                    <div className="flex items-start space-x-3">
+                      <RadioGroupItem value="menu-hours" id="menu-hours" />
+                      <div className="flex-1">
+                        <Label htmlFor="menu-hours" className="font-normal">
+                          Follow menu hours
+                        </Label>
+                        <p className="text-sm text-gray-600">
+                          Available during: Lunch Menu (11am-4pm), Dinner Menu (4pm-11pm)
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start space-x-3">
+                      <RadioGroupItem value="custom" id="custom" />
+                      <div className="flex-1">
+                        <Label htmlFor="custom" className="font-normal">
+                          Set custom hours
+                        </Label>
+                        {availabilityModeValue === "custom" && (
+                          <div className="mt-3 space-y-2">
+                            <p className="text-sm text-gray-600">Custom scheduling options would go here</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </RadioGroup>
+                </div>
+
+                <Separator />
+
+                {/* Status & Availability */}
+                <div className="space-y-4">
+                  <h3 className="font-semibold">Status & Availability</h3>
+
+                  <RadioGroup
+                    value={statusValue}
+                    onValueChange={(value: MenuItem["status"]) => form.setValue("status", value)}
+                  >
+                    <div className="flex items-start space-x-3">
+                      <RadioGroupItem value="live" id="live" />
+                      <Label htmlFor="live" className="font-normal">
+                        🟢 Live (available now)
+                      </Label>
+                    </div>
+
+                    <div className="flex items-start space-x-3">
+                      <RadioGroupItem value="soldout" id="soldout" />
+                      <div className="flex-1">
+                        <Label htmlFor="soldout" className="font-normal">
+                          🔴 Sold Out
+                        </Label>
+                        {statusValue === "soldout" && (
+                          <p className="mt-1 text-sm text-gray-600">Remember to mark back in stock when available</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-start space-x-3">
+                      <RadioGroupItem value="hidden" id="hidden" />
+                      <Label htmlFor="hidden" className="font-normal">
+                        👻 Hidden (not visible to customers)
+                      </Label>
+                    </div>
+
+                    <div className="flex items-start space-x-3">
+                      <RadioGroupItem value="draft" id="draft" />
+                      <Label htmlFor="draft" className="font-normal">
+                        📝 Draft (not published yet)
+                      </Label>
+                    </div>
+                  </RadioGroup>
+                </div>
+              </TabsContent>
+            </div>
+          </ScrollArea>
+        </Tabs>
+
+        {/* Footer */}
+        <SheetFooter className="sticky bottom-0 border-t bg-white p-4">
+          <div className="flex w-full gap-2">
+            <Button variant="ghost" onClick={handleClose}>
+              Cancel
+            </Button>
+            <Button variant="outline" onClick={() => handleSave("draft")} disabled={isSaving}>
+              Save Draft
+            </Button>
+            <Button
+              className="bg-orange-600 hover:bg-orange-700"
+              onClick={() => handleSave("live")}
+              disabled={isSaving}
+            >
+              {isSaving ? "Saving..." : "Save & Publish"}
+            </Button>
+          </div>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  )
+}
