@@ -156,11 +156,32 @@
       min-height: 44px;
       min-width: 44px;
     }
+    
+    /* Override for demo page buttons */
+    .demo-action-buttons button {
+      min-height: 32px !important;
+      min-width: auto !important;
+    }
   }
 
-  /* Fix overlapping Select dropdowns - ensure popper content always renders above UI layers */
+  /* Fix overlapping Select dropdowns and emoji picker - ensure popper content always renders above UI layers */
   [data-radix-popper-content-wrapper] {
-    z-index: 50 !important;
+    z-index: 9999 !important;
+  }
+
+  /* Simple emoji picker styles - no aggressive overrides */
+  .emoji-picker-wrapper {
+    position: relative;
+    z-index: 9999;
+  }
+
+  /* Emoji picker specific fixes for drawers */
+  .emoji-picker-react {
+    z-index: 9999 !important;
+  }
+
+  .emoji-picker-react * {
+    z-index: 9999 !important;
   }
 }
 

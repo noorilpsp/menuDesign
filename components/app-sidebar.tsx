@@ -19,6 +19,7 @@ import {
   Search,
   X,
   Megaphone,
+  Layers,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
@@ -119,7 +120,10 @@ const systemCollapsible = [
   },
 ]
 
-const systemItems = [{ title: "Users / Staff", href: "/staff", icon: UserCircle }]
+const systemItems = [
+  { title: "Users / Staff", href: "/staff", icon: UserCircle },
+  { title: "Demos", href: "/demos", icon: Layers },
+]
 
 const systemSettingsCollapsible = [
   {

@@ -114,7 +114,7 @@ export default function BulkOperationsDemoPage() {
   const [view, setView] = useState<"grid" | "list">("grid")
   const [bulkActionModal, setBulkActionModal] = useState<{
     open: boolean
-    action: "add-tags" | "remove-tags" | "change-status" | "add-category" | "remove-category" | "delete" | null
+    action: "tags" | "change-status" | "categories" | "delete" | null
   }>({
     open: false,
     action: null,
@@ -181,14 +181,10 @@ export default function BulkOperationsDemoPage() {
 
     if (action.startsWith("status-")) {
       setBulkActionModal({ open: true, action: "change-status" })
-    } else if (action === "add-tags") {
-      setBulkActionModal({ open: true, action: "add-tags" })
-    } else if (action === "remove-tags") {
-      setBulkActionModal({ open: true, action: "remove-tags" })
-    } else if (action === "add-category") {
-      setBulkActionModal({ open: true, action: "add-category" })
-    } else if (action === "remove-category") {
-      setBulkActionModal({ open: true, action: "remove-category" })
+    } else if (action === "tags") {
+      setBulkActionModal({ open: true, action: "tags" })
+    } else if (action === "categories") {
+      setBulkActionModal({ open: true, action: "categories" })
     } else if (action === "delete") {
       setBulkActionModal({ open: true, action: "delete" })
     }
@@ -200,16 +196,12 @@ export default function BulkOperationsDemoPage() {
     // Simulate API call
     await new Promise((resolve) => setTimeout(resolve, 1500))
 
-    if (bulkActionModal.action === "add-tags") {
-      toast.success(`Tags added to ${selectedIds.length} items`)
-    } else if (bulkActionModal.action === "remove-tags") {
-      toast.success(`Tags removed from ${selectedIds.length} items`)
+    if (bulkActionModal.action === "tags") {
+      toast.success(`Tags updated for ${selectedIds.length} items`)
     } else if (bulkActionModal.action === "change-status") {
       toast.success(`Status updated for ${selectedIds.length} items`)
-    } else if (bulkActionModal.action === "add-category") {
-      toast.success(`${selectedIds.length} items added to category`)
-    } else if (bulkActionModal.action === "remove-category") {
-      toast.success(`${selectedIds.length} items removed from category`)
+    } else if (bulkActionModal.action === "categories") {
+      toast.success(`Categories updated for ${selectedIds.length} items`)
     } else if (bulkActionModal.action === "delete") {
       setItems((prev) => prev.filter((item) => !selectedIds.includes(item.id)))
       toast.success(`${selectedIds.length} items deleted`)

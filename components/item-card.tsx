@@ -20,12 +20,14 @@ import { TagChip } from "@/components/tag-chip"
 import { MoreVertical, Edit, Copy, Eye, Trash2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { MenuItem } from "@/types/menu-item"
+import type { Category } from "@/types/category"
 
 interface ItemCardProps {
   item: MenuItem
-  variant: "grid" | "list" | "mobile"
+  categories?: Category[]
+  variant: "grid" | "list" | "list-large" | "mobile"
   isSelected?: boolean
-  selectionMode?: boolean // Added selectionMode prop to show checkboxes on hover
+  selectionMode?: boolean
   onSelect?: (id: string) => void
   onClick?: (id: string) => void
   onQuickAction?: (id: string, action: string) => void
@@ -34,8 +36,9 @@ interface ItemCardProps {
 export function ItemCard({
   item,
   variant,
+  categories = [],
   isSelected = false,
-  selectionMode = false, // Default to false
+  selectionMode = false,
   onSelect,
   onClick,
   onQuickAction,
@@ -43,6 +46,65 @@ export function ItemCard({
   const [imageHovered, setImageHovered] = useState(false)
   const [cardHovered, setCardHovered] = useState(false) // Track card hover state
   const isSoldOut = item.status === "soldout"
+
+  // Helper function to get category name from ID
+  const getCategoryName = (categoryId: string) => {
+    if (!categories || !Array.isArray(categories)) return categoryId
+    const category = categories.find(cat => cat.id === categoryId)
+    return category?.name || categoryId
+  }
+
+  const getDietaryEmoji = (tag: string) => {
+    const emojiMap: Record<string, string> = {
+      'vegetarian': '🥬',
+      'vegan': '🌱',
+      'gluten-free': '🌾',
+      'dairy-free': '🥛',
+      'nut-free': '🥜',
+      'sugar-free': '🍯',
+      'keto': '🥑',
+      'paleo': '🥩',
+      'low-carb': '🥗',
+      'high-protein': '💪',
+      'organic': '🌿',
+      'raw': '🥕',
+      'halal': '☪️',
+      'kosher': '✡️'
+    }
+    return emojiMap[tag.toLowerCase()] || '🥗'
+  }
+
+  const getAllergenEmoji = (allergen: string) => {
+    const emojiMap: Record<string, string> = {
+      'nuts': '🥜',
+      'dairy': '🥛',
+      'shellfish': '🦐',
+      'gluten': '🌾',
+      'soy': '🫘',
+      'eggs': '🥚',
+      'peanuts': '🥜',
+      'tree nuts': '🌰',
+      'fish': '🐟',
+      'sesame': '🌰',
+      'mustard': '🌶️',
+      'celery': '🥬',
+      'lupin': '🫘',
+      'molluscs': '🐚'
+    }
+    return emojiMap[allergen.toLowerCase()] || '⚠️'
+  }
+
+  const getAttributeEmoji = (tag: string) => {
+    const emojiMap: Record<string, string> = {
+      'spicy': '🌶️',
+      'popular': '🔥',
+      'new': '✨',
+      'chef-pick': '👨‍🍳',
+      'chef\'s pick': '👨‍🍳',
+      'chefs pick': '👨‍🍳'
+    }
+    return emojiMap[tag.toLowerCase()] || '🏷️'
+  }
 
   const handleCardClick = (e: React.MouseEvent) => {
     // Don't trigger onClick if clicking on interactive elements
@@ -57,7 +119,7 @@ export function ItemCard({
     onQuickAction?.(item.id, action)
   }
 
-  const showCheckbox = selectionMode || cardHovered || isSelected
+  const showCheckbox = selectionMode || cardHovered || isSelected || (variant === "mobile" && onSelect)
 
   // Grid Variant (Desktop ≥1024px)
   if (variant === "grid") {
@@ -101,7 +163,7 @@ export function ItemCard({
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60">
               <div className="bg-red-600 text-white px-4 py-2 rounded-lg font-semibold text-lg">Sold Out</div>
               {item.soldOutUntil && (
-                <div className="text-white text-sm mt-2">Until: {new Date(item.soldOutUntil).toLocaleDateString()}</div>
+                <div className="text-white text-sm mt-2">Until: {item.soldOutUntil instanceof Date ? item.soldOutUntil.toLocaleDateString() : new Date(item.soldOutUntil).toLocaleDateString()}</div>
               )}
             </div>
           )}
@@ -116,30 +178,30 @@ export function ItemCard({
                     e.stopPropagation()
                     handleQuickAction("edit")
                   }}
-                  className="p-3 bg-white rounded-full hover:bg-gray-100 transition-colors"
+                  className="p-3 bg-white rounded-full hover:bg-blue-50 hover:shadow-md transition-all duration-200 cursor-pointer group"
                   aria-label="Edit item"
                 >
-                  <Edit className="w-5 h-5 text-gray-900" />
+                  <Edit className="w-5 h-5 text-gray-900 group-hover:text-blue-600 transition-colors duration-200" />
                 </button>
                 <button
                   onClick={(e) => {
                     e.stopPropagation()
                     handleQuickAction("preview")
                   }}
-                  className="p-3 bg-white rounded-full hover:bg-gray-100 transition-colors"
+                  className="p-3 bg-white rounded-full hover:bg-green-50 hover:shadow-md transition-all duration-200 cursor-pointer group"
                   aria-label="Preview item"
                 >
-                  <Eye className="w-5 h-5 text-gray-900" />
+                  <Eye className="w-5 h-5 text-gray-900 group-hover:text-green-600 transition-colors duration-200" />
                 </button>
                 <button
                   onClick={(e) => {
                     e.stopPropagation()
                     handleQuickAction("duplicate")
                   }}
-                  className="p-3 bg-white rounded-full hover:bg-gray-100 transition-colors"
+                  className="p-3 bg-white rounded-full hover:bg-purple-50 hover:shadow-md transition-all duration-200 cursor-pointer group"
                   aria-label="Duplicate item"
                 >
-                  <Copy className="w-5 h-5 text-gray-900" />
+                  <Copy className="w-5 h-5 text-gray-900 group-hover:text-purple-600 transition-colors duration-200" />
                 </button>
               </div>
             )}
@@ -171,15 +233,41 @@ export function ItemCard({
           {/* Description */}
           {item.description && <p className="text-sm text-gray-600 line-clamp-2">{item.description}</p>}
 
-          {/* Tags */}
+          {/* Categories */}
+          {item.categories && item.categories.length > 0 && (
+            <div className="flex gap-1 flex-wrap">
+            {item.categories && Array.isArray(item.categories) && item.categories.map((categoryId, index) => {
+              const category = categories && Array.isArray(categories) ? categories.find(cat => cat.id === categoryId) : null
+              return (
+                <Badge key={index} variant="outline" className="text-xs flex items-center gap-1">
+                  {category?.emoji && <span>{category.emoji}</span>}
+                  <span>{getCategoryName(categoryId)}</span>
+                </Badge>
+              )
+            })}
+            </div>
+          )}
+
+          {/* All Tags */}
           <div className="flex flex-wrap gap-1.5">
-            {item.tags.slice(0, 3).map((tag, index) => (
-              <TagChip key={index} label={tag.label} variant={tag.variant} />
+            {/* Dietary Tags */}
+            {item.dietaryTags && item.dietaryTags.map((tag, index) => (
+              <TagChip key={`dietary-${index}`} label={tag} variant="dietary" icon={getDietaryEmoji(tag)} />
             ))}
+            
+            {/* Allergens */}
+            {item.nutrition?.allergens && item.nutrition.allergens.map((allergen, index) => (
+              <TagChip key={`allergen-${index}`} label={allergen} variant="allergen" icon={getAllergenEmoji(allergen)} />
+            ))}
+            
+            {/* Attribute Tags */}
+            {item.tags.slice(0, 3).map((tag, index) => (
+              <TagChip key={`tag-${index}`} label={typeof tag === 'string' ? tag : (tag as any).label} variant="attribute" icon={getAttributeEmoji(typeof tag === 'string' ? tag : (tag as any).label)} />
+            ))}
+            
+            {/* Show more if there are additional tags */}
             {item.tags.length > 3 && (
-              <Badge variant="secondary" className="text-xs">
-                +{item.tags.length - 3} more
-              </Badge>
+              <TagChip label={`+${item.tags.length - 3} more`} variant="custom" />
             )}
           </div>
 
@@ -191,11 +279,11 @@ export function ItemCard({
             <DropdownMenu>
               <DropdownMenuTrigger asChild data-dropdown-trigger>
                 <button
-                  className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                  className="p-2 hover:bg-orange-50 hover:shadow-sm rounded-lg transition-all duration-200 group"
                   aria-label="More actions"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <MoreVertical className="w-5 h-5 text-gray-600" />
+                  <MoreVertical className="w-5 h-5 text-gray-600 group-hover:text-orange-600 transition-colors duration-200" />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -231,6 +319,146 @@ export function ItemCard({
     )
   }
 
+  // List Large Variant - horizontal layout with bigger images
+  if (variant === "list-large") {
+    return (
+      <Card
+        className={cn(
+          "w-full overflow-hidden rounded-lg border transition-all duration-200 hover:shadow-md cursor-pointer group", // Added group class for hover effects
+          isSelected && "border-2 border-orange-500 bg-orange-50 scale-[0.98]",
+          isSoldOut && "opacity-70",
+          selectionMode && "hover:border-orange-300",
+        )}
+        onClick={handleCardClick}
+        onMouseEnter={() => setCardHovered(true)}
+        onMouseLeave={() => setCardHovered(false)}
+      >
+        <div className="flex items-center pt-3 md:pt-4 px-3 md:px-4 pb-0 gap-3 md:gap-4">
+          {onSelect && (
+            <div
+              className={cn(
+                "transition-all duration-200 ease-out overflow-hidden", // Reduced animation duration from 300ms to 200ms for faster sliding
+                isSelected ? "w-5 opacity-100" : "w-0 opacity-0 group-hover:w-5 group-hover:opacity-100",
+              )}
+            >
+              <Checkbox
+                checked={isSelected}
+                onCheckedChange={() => onSelect(item.id)}
+                aria-label={`Select ${item.name}`}
+                className="border-2 border-gray-300 data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500 w-5 h-5 flex-shrink-0"
+              />
+            </div>
+          )}
+
+          <div className="relative w-32 h-32 flex-shrink-0 rounded-lg overflow-hidden transition-transform duration-200 ease-out">
+            <Image
+              src={item.image || "/placeholder.svg?height=100&width=100"}
+              alt={item.name}
+              fill
+              className={cn("object-cover", isSoldOut && "grayscale")}
+              loading="lazy"
+            />
+            {isSoldOut && (
+              <div className="absolute inset-0 bg-red-600/80 flex items-center justify-center">
+                <span className="text-white text-xs font-bold">SOLD OUT</span>
+              </div>
+            )}
+          </div>
+
+          <div className="flex-1 min-w-0 space-y-2">
+            {/* Name */}
+            <h3 className="text-lg font-semibold text-gray-900 line-clamp-1">{item.name}</h3>
+
+            {/* Description */}
+            {item.description && (
+              <p className="text-sm text-gray-600 line-clamp-2 leading-relaxed">{item.description}</p>
+            )}
+
+            <div className="space-y-2">
+              {/* Categories */}
+              {item.categories && item.categories.length > 0 && (
+                <div className="flex gap-1 flex-wrap">
+                  {item.categories.map((categoryId, index) => {
+                    const category = categories && Array.isArray(categories) ? categories.find(cat => cat.id === categoryId) : null
+                    return (
+                      <Badge key={index} variant="outline" className="text-xs flex items-center gap-1">
+                        {category?.emoji && <span>{category.emoji}</span>}
+                        <span>{category?.name || categoryId}</span>
+                      </Badge>
+                    )
+                  })}
+                </div>
+              )}
+              
+              {/* All Tags */}
+              <div className="flex gap-1 flex-wrap">
+                {/* Dietary Tags */}
+                {item.dietaryTags && item.dietaryTags.map((tag, index) => (
+                  <TagChip key={`dietary-${index}`} label={tag} variant="dietary" icon={getDietaryEmoji(tag)} />
+                ))}
+                
+                {/* Allergens */}
+                {item.nutrition?.allergens && item.nutrition.allergens.map((allergen, index) => (
+                  <TagChip key={`allergen-${index}`} label={allergen} variant="allergen" icon={getAllergenEmoji(allergen)} />
+                ))}
+                
+                {/* Attribute Tags */}
+                {item.tags.slice(0, 3).map((tag, index) => (
+                  <TagChip key={`tag-${index}`} label={typeof tag === 'string' ? tag : (tag as any).label} variant="attribute" icon={getAttributeEmoji(typeof tag === 'string' ? tag : (tag as any).label)} />
+                ))}
+                
+                {/* Show more if there are additional tags */}
+                {item.tags.length > 3 && (
+                  <TagChip label={`+${item.tags.length - 3} more`} variant="custom" />
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex-shrink-0 flex flex-col items-end gap-2 self-center">
+            <StatusChip status={item.status} size="sm" />
+            <PriceBadge price={item.price} currency={item.currency} />
+          </div>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild data-dropdown-trigger>
+              <button
+                className="flex-shrink-0 p-2 hover:bg-gray-100 rounded-lg transition-colors self-center"
+                aria-label="More actions"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <MoreVertical className="w-5 h-5 text-gray-600" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => handleQuickAction("view")}>
+                <Eye className="w-4 h-4 mr-2" />
+                View Details
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleQuickAction("edit")}>
+                <Edit className="w-4 h-4 mr-2" />
+                Edit
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleQuickAction("duplicate")}>
+                <Copy className="w-4 h-4 mr-2" />
+                Duplicate
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => handleQuickAction(isSoldOut ? "mark-live" : "mark-soldout")}>
+                {isSoldOut ? "Mark Live" : "Mark Sold Out"}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => handleQuickAction("delete")} className="text-red-600 focus:text-red-600">
+                <Trash2 className="w-4 h-4 mr-2" />
+                Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </Card>
+    )
+  }
+
   // List Variant (Tablet 768-1023px)
   if (variant === "list") {
     return (
@@ -245,7 +473,7 @@ export function ItemCard({
         onMouseEnter={() => setCardHovered(true)} // Track hover
         onMouseLeave={() => setCardHovered(false)} // Track hover
       >
-        <div className="flex items-center p-4 gap-4">
+        <div className="flex items-center pt-4 px-4 pb-0 gap-4">
           {/* Checkbox */}
           {onSelect && (
             <div className={cn("transition-all duration-150", !showCheckbox && "opacity-0 scale-80")}>
@@ -253,7 +481,8 @@ export function ItemCard({
                 checked={isSelected}
                 onCheckedChange={() => onSelect(item.id)}
                 aria-label={`Select ${item.name}`}
-                className="border-2 border-gray-300 data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500 w-5 h-5"
+                className="bg-white border-2 border-gray-300 data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500 w-5 h-5"
+                onClick={(e) => e.stopPropagation()}
               />
             </div>
           )}
@@ -278,13 +507,39 @@ export function ItemCard({
           <div className="flex-1 min-w-0 space-y-1">
             <h3 className="text-base font-semibold text-gray-900 truncate">{item.name}</h3>
             {item.description && <p className="text-sm text-gray-600 truncate">{item.description}</p>}
-            <div className="flex items-center gap-2">
-              <Badge variant="outline" className="text-xs">
-                {item.category}
-              </Badge>
-              {item.tags.slice(0, 2).map((tag, index) => (
-                <TagChip key={index} label={tag.label} variant={tag.variant} />
-              ))}
+            <div className="space-y-2">
+              {/* Categories */}
+              {item.categories && item.categories.length > 0 && (
+                <div className="flex gap-1 flex-wrap">
+                  {item.categories.map((categoryId, index) => {
+                    const category = categories && Array.isArray(categories) ? categories.find(cat => cat.id === categoryId) : null
+                    return (
+                      <Badge key={index} variant="outline" className="text-xs flex items-center gap-1">
+                        {category?.emoji && <span>{category.emoji}</span>}
+                        <span>{category?.name || categoryId}</span>
+                      </Badge>
+                    )
+                  })}
+                </div>
+              )}
+              
+              {/* All Tags */}
+              <div className="flex gap-1 flex-wrap">
+                {/* Dietary Tags */}
+                {item.dietaryTags && item.dietaryTags.map((tag, index) => (
+                  <TagChip key={`dietary-${index}`} label={tag} variant="dietary" icon={getDietaryEmoji(tag)} />
+                ))}
+                
+                {/* Allergens */}
+                {item.nutrition?.allergens && item.nutrition.allergens.map((allergen, index) => (
+                  <TagChip key={`allergen-${index}`} label={allergen} variant="allergen" icon={getAllergenEmoji(allergen)} />
+                ))}
+                
+                {/* Attribute Tags */}
+                {item.tags.slice(0, 2).map((tag, index) => (
+                  <TagChip key={`tag-${index}`} label={typeof tag === 'string' ? tag : (tag as any).label} variant="attribute" icon={getAttributeEmoji(typeof tag === 'string' ? tag : (tag as any).label)} />
+                ))}
+              </div>
             </div>
           </div>
 
@@ -364,24 +619,19 @@ export function ItemCard({
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60">
             <div className="bg-red-600 text-white px-4 py-2 rounded-lg font-semibold text-lg">Sold Out</div>
             {item.soldOutUntil && (
-              <div className="text-white text-sm mt-2">Until: {new Date(item.soldOutUntil).toLocaleDateString()}</div>
+              <div className="text-white text-sm mt-2">Until: {item.soldOutUntil instanceof Date ? item.soldOutUntil.toLocaleDateString() : new Date(item.soldOutUntil).toLocaleDateString()}</div>
             )}
           </div>
         )}
 
         {/* Checkbox - Top Left */}
         {onSelect && showCheckbox && (
-          <div
-            className={cn(
-              "absolute top-2 left-2 transition-all duration-150",
-              !isSelected && !cardHovered && "opacity-0 scale-80",
-            )}
-          >
+          <div className="absolute top-2 left-2">
             <Checkbox
               checked={isSelected}
               onCheckedChange={() => onSelect(item.id)}
               aria-label={`Select ${item.name}`}
-              className="bg-white border-2 border-gray-300 data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500 w-5 h-5"
+              className="bg-white border-2 border-gray-300 data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500 w-5 h-5 min-h-0 min-w-0"
               onClick={(e) => e.stopPropagation()}
             />
           </div>
@@ -389,24 +639,54 @@ export function ItemCard({
       </div>
 
       {/* Content Section */}
-      <div className="p-4 space-y-4">
+      <div className="p-4 space-y-3">
         {/* Name */}
-        <h3 className="text-xl font-semibold text-gray-900 line-clamp-2">{item.name}</h3>
+        <h3 className="text-lg font-semibold text-gray-900 line-clamp-2">{item.name}</h3>
 
         {/* Description */}
-        {item.description && <p className="text-sm text-gray-600 line-clamp-3">{item.description}</p>}
+        {item.description && <p className="text-sm text-gray-600 line-clamp-2">{item.description}</p>}
 
-        {/* Price */}
-        <div className="flex items-center justify-between">
+        {/* Price and Categories */}
+        <div className="flex items-center justify-between pt-2">
           <PriceBadge price={item.price} currency={item.currency} />
-          <Badge variant="outline">{item.category}</Badge>
+          
+          {/* Categories - placed next to price */}
+          {item.categories && item.categories.length > 0 && (
+            <div className="flex gap-1 flex-wrap">
+            {item.categories && Array.isArray(item.categories) && item.categories.map((categoryId, index) => {
+              const category = categories && Array.isArray(categories) ? categories.find(cat => cat.id === categoryId) : null
+              return (
+                <Badge key={index} variant="outline" className="text-xs flex items-center gap-1">
+                  {category?.emoji && <span>{category.emoji}</span>}
+                  <span>{getCategoryName(categoryId)}</span>
+                </Badge>
+              )
+            })}
+            </div>
+          )}
         </div>
 
-        {/* Tags - Horizontal Scroll */}
-        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-          {item.tags.map((tag, index) => (
-            <TagChip key={index} label={tag.label} variant={tag.variant} />
+        {/* All Other Tags - placed below price */}
+        <div className="flex flex-wrap gap-1.5">
+          {/* Dietary Tags */}
+          {item.dietaryTags && item.dietaryTags.map((tag, index) => (
+            <TagChip key={`dietary-${index}`} label={tag} variant="dietary" icon={getDietaryEmoji(tag)} />
           ))}
+          
+          {/* Allergens */}
+          {item.nutrition?.allergens && item.nutrition.allergens.map((allergen, index) => (
+            <TagChip key={`allergen-${index}`} label={allergen} variant="allergen" icon={getAllergenEmoji(allergen)} />
+          ))}
+          
+          {/* Attribute Tags */}
+          {item.tags.slice(0, 3).map((tag, index) => (
+            <TagChip key={`tag-${index}`} label={typeof tag === 'string' ? tag : (tag as any).label} variant="attribute" icon={getAttributeEmoji(typeof tag === 'string' ? tag : (tag as any).label)} />
+          ))}
+          
+          {/* Show more if there are additional tags */}
+          {item.tags.length > 3 && (
+            <TagChip label={`+${item.tags.length - 3} more`} variant="custom" />
+          )}
         </div>
 
         {/* Action Buttons */}
@@ -416,7 +696,7 @@ export function ItemCard({
               e.stopPropagation()
               handleQuickAction("edit")
             }}
-            className="flex-1 h-14 bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-medium transition-colors flex items-center justify-center gap-2"
+            className="flex-1 h-10 bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-medium transition-colors flex items-center justify-center gap-2"
           >
             <Edit className="w-5 h-5" />
             Edit
@@ -424,7 +704,7 @@ export function ItemCard({
           <DropdownMenu>
             <DropdownMenuTrigger asChild data-dropdown-trigger>
               <button
-                className="h-14 px-6 border border-gray-300 hover:bg-gray-50 rounded-lg transition-colors flex items-center justify-center"
+                className="h-10 px-6 border border-gray-300 hover:bg-gray-50 rounded-lg transition-colors flex items-center justify-center"
                 aria-label="More actions"
                 onClick={(e) => e.stopPropagation()}
               >
@@ -435,6 +715,10 @@ export function ItemCard({
               <DropdownMenuItem onClick={() => handleQuickAction("view")}>
                 <Eye className="w-4 h-4 mr-2" />
                 View Details
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleQuickAction("edit")}>
+                <Edit className="w-4 h-4 mr-2" />
+                Edit
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => handleQuickAction("duplicate")}>
                 <Copy className="w-4 h-4 mr-2" />

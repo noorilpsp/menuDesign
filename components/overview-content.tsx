@@ -232,6 +232,7 @@ export function OverviewContent({
                         key={item.id}
                         item={item}
                         variant="grid"
+                        categories={categories}
                         isSelected={selectedItems.includes(item.id)}
                         onSelect={handleItemSelect}
                         onClick={onItemClick}
@@ -249,6 +250,7 @@ export function OverviewContent({
                         <ItemCard
                           item={item}
                           variant="list"
+                          categories={categories}
                           isSelected={selectedItems.includes(item.id)}
                           onSelect={handleItemSelect}
                           onClick={onItemClick}
@@ -298,6 +300,7 @@ export function OverviewContent({
                 <ItemCard
                   item={item}
                   variant="list"
+                  categories={categories}
                   isSelected={selectedItems.includes(item.id)}
                   onSelect={handleItemSelect}
                   onClick={onItemClick}

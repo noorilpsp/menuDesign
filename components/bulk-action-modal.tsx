@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils"
 interface BulkActionModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  action: "add-tags" | "remove-tags" | "change-status" | "add-category" | "remove-category" | "delete" | null
+  action: "tags" | "change-status" | "categories" | "delete" | null
   selectedCount: number
   selectedItems?: Array<{ id: string; name: string }>
   availableTags?: string[]
@@ -43,7 +43,7 @@ export function BulkActionModal({
   const [loading, setLoading] = useState(false)
   const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [selectedStatus, setSelectedStatus] = useState<string>("")
-  const [selectedCategory, setSelectedCategory] = useState<string>("")
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([])
   const [deleteConfirmed, setDeleteConfirmed] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
 
@@ -52,12 +52,12 @@ export function BulkActionModal({
     try {
       let data: any = {}
 
-      if (action === "add-tags" || action === "remove-tags") {
+      if (action === "tags") {
         data = { tags: selectedTags }
       } else if (action === "change-status") {
         data = { status: selectedStatus }
-      } else if (action === "add-category" || action === "remove-category") {
-        data = { categoryId: selectedCategory }
+      } else if (action === "categories") {
+        data = { categoryIds: selectedCategories }
       }
 
       await onConfirm(data)
@@ -66,7 +66,7 @@ export function BulkActionModal({
       // Reset state
       setSelectedTags([])
       setSelectedStatus("")
-      setSelectedCategory("")
+      setSelectedCategories([])
       setDeleteConfirmed(false)
       setSearchQuery("")
     } catch (error) {
@@ -82,20 +82,18 @@ export function BulkActionModal({
 
   const filteredTags = availableTags.filter((tag) => tag.toLowerCase().includes(searchQuery.toLowerCase()))
 
+  const pluralSuffix = selectedCount === 1 ? "" : "s"
+
   const getTitle = () => {
     switch (action) {
-      case "add-tags":
-        return `Add Tags to ${selectedCount} Items`
-      case "remove-tags":
-        return `Remove Tags from ${selectedCount} Items`
+      case "tags":
+        return `Update Tags for ${selectedCount} Item${pluralSuffix}`
       case "change-status":
-        return `Change Status of ${selectedCount} Items`
-      case "add-category":
-        return `Add ${selectedCount} Items to Category`
-      case "remove-category":
-        return `Remove ${selectedCount} Items from Category`
+        return `Change Status of ${selectedCount} Item${pluralSuffix}`
+      case "categories":
+        return `Update Categories for ${selectedCount} Item${pluralSuffix}`
       case "delete":
-        return `Delete ${selectedCount} Items?`
+        return `Delete ${selectedCount} Item${pluralSuffix}?`
       default:
         return "Bulk Action"
     }
@@ -103,16 +101,12 @@ export function BulkActionModal({
 
   const getActionButton = () => {
     switch (action) {
-      case "add-tags":
-        return "Add Tags"
-      case "remove-tags":
-        return "Remove Tags"
+      case "tags":
+        return "Apply Tags"
       case "change-status":
         return "Update Status"
-      case "add-category":
-        return "Add to Category"
-      case "remove-category":
-        return "Remove from Category"
+      case "categories":
+        return "Apply Categories"
       case "delete":
         return "Delete Items"
       default:
@@ -121,14 +115,14 @@ export function BulkActionModal({
   }
 
   const isConfirmDisabled = () => {
-    if (action === "add-tags" || action === "remove-tags") {
+    if (action === "tags") {
       return selectedTags.length === 0
     }
     if (action === "change-status") {
       return !selectedStatus
     }
-    if (action === "add-category" || action === "remove-category") {
-      return !selectedCategory
+    if (action === "categories") {
+      return selectedCategories.length === 0
     }
     if (action === "delete") {
       return !deleteConfirmed
@@ -147,8 +141,8 @@ export function BulkActionModal({
         </DialogHeader>
 
         <div className="py-4">
-          {/* Add/Remove Tags */}
-          {(action === "add-tags" || action === "remove-tags") && (
+          {/* Tags */}
+          {action === "tags" && (
             <div className="space-y-4">
               <Input
                 placeholder="Search tags..."
@@ -159,7 +153,7 @@ export function BulkActionModal({
                 <div className="space-y-2">
                   {filteredTags.map((tag) => (
                     <div key={tag} className="flex items-center space-x-2">
-                      <Checkbox id={tag} checked={selectedTags.includes(tag)} onCheckedChange={() => toggleTag(tag)} />
+                      <Checkbox id={tag} checked={selectedTags.includes(tag)} onCheckedChange={() => toggleTag(tag)} className="min-h-0 min-w-0" />
                       <Label htmlFor={tag} className="flex-1 cursor-pointer">
                         {tag}
                       </Label>
@@ -226,19 +220,59 @@ export function BulkActionModal({
             </div>
           )}
 
-          {/* Add/Remove Category */}
-          {(action === "add-category" || action === "remove-category") && (
+          {/* Categories */}
+          {action === "categories" && (
             <div className="space-y-4">
-              <RadioGroup value={selectedCategory} onValueChange={setSelectedCategory}>
-                {availableCategories.map((category) => (
-                  <div key={category.id} className="flex items-center space-x-2">
-                    <RadioGroupItem value={category.id} id={category.id} />
-                    <Label htmlFor={category.id} className="flex-1 cursor-pointer">
-                      {category.name}
-                    </Label>
-                  </div>
-                ))}
-              </RadioGroup>
+              <Input
+                placeholder="Search categories..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+              <ScrollArea className="h-64 border rounded-lg p-4">
+                <div className="space-y-2">
+                  {availableCategories
+                    .filter((category) =>
+                      category.name.toLowerCase().includes(searchQuery.toLowerCase())
+                    )
+                    .map((category) => (
+                      <div key={category.id} className="flex items-center space-x-2">
+                        <Checkbox
+                          id={category.id}
+                          checked={selectedCategories.includes(category.id)}
+                          onCheckedChange={(checked) => {
+                            if (checked) {
+                              setSelectedCategories([...selectedCategories, category.id])
+                            } else {
+                              setSelectedCategories(selectedCategories.filter(id => id !== category.id))
+                            }
+                          }}
+                          className="min-h-0 min-w-0"
+                        />
+                        <Label htmlFor={category.id} className="flex-1 cursor-pointer">
+                          {category.name}
+                        </Label>
+                      </div>
+                    ))}
+                </div>
+              </ScrollArea>
+              {selectedCategories.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {selectedCategories.map((categoryId) => {
+                    const category = availableCategories.find(cat => cat.id === categoryId)
+                    return (
+                      <Badge key={categoryId} variant="secondary" className="text-xs">
+                        {category?.name}
+                        <button
+                          onClick={() => setSelectedCategories(selectedCategories.filter(id => id !== categoryId))}
+                          className="ml-1 hover:bg-gray-300 rounded-full p-0.5"
+                        >
+                          ×
+                        </button>
+                      </Badge>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           )}
 
@@ -274,6 +308,7 @@ export function BulkActionModal({
                   id="delete-confirm"
                   checked={deleteConfirmed}
                   onCheckedChange={(checked) => setDeleteConfirmed(checked as boolean)}
+                  className="min-h-0 min-w-0"
                 />
                 <Label htmlFor="delete-confirm" className="text-sm cursor-pointer">
                   I understand this cannot be undone

@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { CreateItemModal } from "@/components/modals/create-item-modal"
-import { CreateCategoryModal } from "@/components/modals/create-category-modal"
+import { CreateCategoryDrawer } from "@/components/drawers/create-category-drawer"
 import { CreateMenuModal, type MenuSchedule } from "@/components/modals/create-menu-modal"
 import { DeleteConfirmationDialog } from "@/components/modals/delete-confirmation-dialog"
 import type { MenuItem } from "@/types/menu-item"
@@ -123,7 +123,7 @@ export default function ModalsDemo() {
         }}
       />
 
-      <CreateCategoryModal
+      <CreateCategoryDrawer
         isOpen={isCategoryModalOpen}
         onClose={() => setIsCategoryModalOpen(false)}
         onSave={handleSaveCategory}

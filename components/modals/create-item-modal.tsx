@@ -45,13 +45,13 @@ interface CreateItemModalProps {
   onSave: (item: Partial<MenuItem>) => void
   defaultCategory?: string
   onCreateCategory?: () => void
+  categories?: Array<{ id: string; name: string }>
 }
 
-const categories = ["Appetizers", "Salads", "Pizzas", "Pasta", "Desserts", "Beverages"]
 const dietaryTags = ["Vegetarian", "Vegan", "Gluten-Free", "Dairy-Free"]
 const attributeTags = ["Spicy", "Popular", "New", "Chef's Pick"]
 
-export function CreateItemModal({ isOpen, onClose, onSave, defaultCategory, onCreateCategory }: CreateItemModalProps) {
+export function CreateItemModal({ isOpen, onClose, onSave, defaultCategory, onCreateCategory, categories }: CreateItemModalProps) {
   const [isQuickOptionsOpen, setIsQuickOptionsOpen] = useState(false)
   const [descriptionLength, setDescriptionLength] = useState(0)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -194,9 +194,9 @@ export function CreateItemModal({ isOpen, onClose, onSave, defaultCategory, onCr
                   <SelectValue placeholder="Select a category" />
                 </SelectTrigger>
                 <SelectContent>
-                  {categories.map((cat) => (
-                    <SelectItem key={cat} value={cat}>
-                      {cat}
+                  {(categories || []).map((cat) => (
+                    <SelectItem key={cat.id} value={cat.id}>
+                      {cat.name}
                     </SelectItem>
                   ))}
                 </SelectContent>

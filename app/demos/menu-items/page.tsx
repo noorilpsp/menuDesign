@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { ItemCard } from "@/components/item-card"
 import type { MenuItem } from "@/types/menu-item"
+import type { Category } from "@/types/category"
 
 const mockItems: MenuItem[] = [
   {
@@ -13,11 +14,11 @@ const mockItems: MenuItem[] = [
     currency: "$",
     image: "https://images.unsplash.com/photo-1546793665-c74683f339c1?w=400",
     status: "live",
+    categories: ["salads"],
     tags: [
       { label: "Vegetarian", variant: "dietary" },
       { label: "Popular", variant: "attribute" },
     ],
-    category: "Salads",
     customizationCount: 3,
   },
   {
@@ -28,11 +29,11 @@ const mockItems: MenuItem[] = [
     currency: "$",
     image: "https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=400",
     status: "soldout",
+    categories: ["pizzas"],
     tags: [
       { label: "Vegetarian", variant: "dietary" },
       { label: "Chef's Special", variant: "attribute" },
     ],
-    category: "Pizza",
     soldOutUntil: new Date("2025-10-20"),
   },
   {
@@ -48,7 +49,7 @@ const mockItems: MenuItem[] = [
       { label: "High Protein", variant: "attribute" },
       { label: "Omega-3", variant: "custom" },
     ],
-    category: "Seafood",
+    categories: ["seafood"],
     customizationCount: 5,
   },
   {
@@ -63,7 +64,7 @@ const mockItems: MenuItem[] = [
       { label: "Spicy", variant: "attribute" },
       { label: "New", variant: "custom" },
     ],
-    category: "Mexican",
+    categories: ["mexican"],
     customizationCount: 2,
   },
   {
@@ -78,7 +79,7 @@ const mockItems: MenuItem[] = [
       { label: "Dessert", variant: "custom" },
       { label: "Popular", variant: "attribute" },
     ],
-    category: "Desserts",
+    categories: ["desserts"],
   },
   {
     id: "6",
@@ -92,7 +93,60 @@ const mockItems: MenuItem[] = [
       { label: "Vegan Option", variant: "dietary" },
       { label: "Light", variant: "attribute" },
     ],
-    category: "Salads",
+    categories: ["salads"],
+  },
+]
+
+const mockCategories: Category[] = [
+  {
+    id: "salads",
+    name: "Salads",
+    emoji: "🥬",
+    description: "Fresh, healthy salads",
+    order: 1,
+    itemCount: 3,
+    menuIds: ["lunch", "dinner"],
+    menuNames: ["Lunch Menu", "Dinner Menu"],
+  },
+  {
+    id: "pizzas",
+    name: "Pizzas",
+    emoji: "🍕",
+    description: "Wood-fired artisan pizzas",
+    order: 2,
+    itemCount: 2,
+    menuIds: ["lunch", "dinner", "late-night"],
+    menuNames: ["Lunch Menu", "Dinner Menu", "Late Night Menu"],
+  },
+  {
+    id: "desserts",
+    name: "Desserts",
+    emoji: "🍰",
+    description: "Sweet treats to finish your meal",
+    order: 3,
+    itemCount: 1,
+    menuIds: ["lunch", "dinner"],
+    menuNames: ["Lunch Menu", "Dinner Menu"],
+  },
+  {
+    id: "seafood",
+    name: "Seafood",
+    emoji: "🐟",
+    description: "Fresh seafood dishes",
+    order: 4,
+    itemCount: 1,
+    menuIds: ["lunch", "dinner"],
+    menuNames: ["Lunch Menu", "Dinner Menu"],
+  },
+  {
+    id: "mexican",
+    name: "Mexican",
+    emoji: "🌮",
+    description: "Authentic Mexican cuisine",
+    order: 5,
+    itemCount: 1,
+    menuIds: ["lunch", "dinner"],
+    menuNames: ["Lunch Menu", "Dinner Menu"],
   },
 ]
 
@@ -132,6 +186,7 @@ export default function MenuItemsPage() {
                 key={item.id}
                 item={item}
                 variant="grid"
+                categories={mockCategories}
                 isSelected={selectedItems.includes(item.id)}
                 onSelect={handleSelect}
                 onClick={handleClick}
@@ -153,6 +208,30 @@ export default function MenuItemsPage() {
                 key={item.id}
                 item={item}
                 variant="list"
+                categories={mockCategories}
+                isSelected={selectedItems.includes(item.id)}
+                onSelect={handleSelect}
+                onClick={handleClick}
+                onQuickAction={handleQuickAction}
+              />
+            ))}
+          </div>
+        </section>
+
+        {/* List Large Variant Section with bigger images */}
+        <section className="space-y-4">
+          <div>
+            <h2 className="text-2xl font-semibold text-gray-900 mb-1">List Large Variant</h2>
+            <p className="text-sm text-gray-600">
+              Horizontal layout with larger images (128-160px) for better visual impact
+            </p>
+          </div>
+          <div className="space-y-3 max-w-5xl">
+            {mockItems.slice(0, 4).map((item) => (
+              <ItemCard
+                key={item.id}
+                item={item}
+                variant="list-large"
                 isSelected={selectedItems.includes(item.id)}
                 onSelect={handleSelect}
                 onClick={handleClick}
@@ -174,6 +253,7 @@ export default function MenuItemsPage() {
                 key={item.id}
                 item={item}
                 variant="mobile"
+                categories={mockCategories}
                 isSelected={selectedItems.includes(item.id)}
                 onSelect={handleSelect}
                 onClick={handleClick}
@@ -195,6 +275,7 @@ export default function MenuItemsPage() {
                 key={item.id}
                 item={item}
                 variant="grid"
+                categories={mockCategories}
                 isSelected={selectedItems.includes(item.id)}
                 onSelect={handleSelect}
                 onClick={handleClick}

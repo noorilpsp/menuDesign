@@ -22,9 +22,15 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Separator } from "@/components/ui/separator"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
+import { toast } from "sonner"
 import type { MenuItem } from "@/types/menu-item"
+import { CategorySelector } from "@/components/category-selector"
+import { UnsavedChangesModal } from "@/components/modals/unsaved-changes-modal"
+import { PhotoUpload } from "@/components/photo-upload"
+import type { Photo } from "@/types/photo"
 
 const menuItemSchema = z.object({
+  id: z.string().optional(),
   name: z.string().min(1, "Name is required").max(50),
   description: z.string().max(260).optional(),
   price: z.number().min(0),
@@ -51,14 +57,19 @@ interface ItemDrawerProps {
   onClose: () => void
   onSave: (item: MenuItem) => void
   onDelete: (id: string) => void
+  categories?: Array<{ id: string; name: string; emoji?: string }>
 }
 
-export function ItemDrawer({ item, isOpen, onClose, onSave, onDelete }: ItemDrawerProps) {
+export function ItemDrawer({ item, isOpen, onClose, onSave, onDelete, categories }: ItemDrawerProps) {
   const [activeTab, setActiveTab] = React.useState("basic")
   const [isSaving, setIsSaving] = React.useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false)
+  const [showUnsavedModal, setShowUnsavedModal] = React.useState(false)
+  const [isClosing, setIsClosing] = React.useState(false)
+  const [originalItem, setOriginalItem] = React.useState<MenuItem | null>(null)
+  const [currentPhoto, setCurrentPhoto] = React.useState<Photo | undefined>(undefined)
 
-  const form = useForm<MenuItem>({
+  const form = useForm({
     resolver: zodResolver(menuItemSchema),
     defaultValues: item || {
       id: "",
@@ -66,12 +77,12 @@ export function ItemDrawer({ item, isOpen, onClose, onSave, onDelete }: ItemDraw
       description: "",
       price: 0,
       currency: "USD",
-      status: "draft",
+      status: "draft" as const,
       categories: [],
       tags: [],
       dietaryTags: [],
       customizationGroups: [],
-      availabilityMode: "menu-hours",
+      availabilityMode: "menu-hours" as const,
       nutrition: {},
     },
   })
@@ -92,27 +103,144 @@ export function ItemDrawer({ item, isOpen, onClose, onSave, onDelete }: ItemDraw
     return () => clearInterval(interval)
   }, [isDirty, item])
 
-  // Reset form when item changes
+  // Reset form when item changes (but not when closing)
   React.useEffect(() => {
+    if (isClosing) return // Don't reset form when drawer is closing
+    
+    console.log("Form reset effect triggered, item:", item)
     if (item) {
+      console.log("Resetting form with item data:", item)
       form.reset(item)
+      
+      // Initialize photo state if item has an image
+      if (item.image) {
+        setCurrentPhoto({
+          id: item.id,
+          url: item.image,
+          thumbnailUrl: item.image,
+          status: "approved",
+          uploadedAt: new Date(),
+          approvedAt: new Date(),
+          metadata: {
+            size: 0,
+            width: 800,
+            height: 800,
+            format: 'jpg',
+          },
+        })
+      } else {
+        setCurrentPhoto(undefined)
+      }
+    } else {
+      console.log("Resetting form with default values")
+      // Reset to default values for new item
+      form.reset({
+        id: "",
+        name: "",
+        description: "",
+        price: 0,
+        currency: "USD",
+        image: "",
+        status: "draft",
+        categories: [],
+        tags: [],
+        dietaryTags: [],
+        customizationGroups: [],
+        availabilityMode: "menu-hours",
+        soldOutUntil: null,
+        nutrition: {
+          calories: undefined,
+          allergens: [],
+        },
+      })
+      setCurrentPhoto(undefined)
     }
-  }, [item, form])
+  }, [item, form, isClosing])
+
+  // Reset closing state and store original item when drawer opens
+  React.useEffect(() => {
+    if (isOpen) {
+      setIsClosing(false)
+      setOriginalItem(item)
+    }
+  }, [isOpen, item])
 
   const handleClose = () => {
     if (isDirty) {
-      const confirmed = window.confirm("You have unsaved changes. Are you sure you want to close?")
-      if (!confirmed) return
+      setShowUnsavedModal(true)
+      return
     }
+    setIsClosing(true)
     onClose()
   }
 
+  const handleDiscardChanges = () => {
+    setShowUnsavedModal(false)
+    setIsClosing(true)
+    onClose()
+  }
+
+  const handleSaveAndClose = async () => {
+    setShowUnsavedModal(false)
+    await handleSave("draft")
+    setIsClosing(true)
+    onClose()
+  }
+
+  const handleCancelUnsaved = () => {
+    setShowUnsavedModal(false)
+  }
+
   const handleSave = async (status: "draft" | "live") => {
+    console.log("handleSave called with status:", status)
+    console.log("Current item:", item)
+    console.log("Form state:", form.formState)
+    
     setIsSaving(true)
     try {
-      const values = form.getValues()
-      await onSave({ ...values, status })
-      form.reset(values)
+      console.log("Triggering form validation...")
+      const isValid = await form.trigger()
+      console.log("Form validation result:", isValid)
+      
+      if (!isValid) {
+        const errors = form.formState.errors
+        console.log("Form validation errors:", errors)
+        
+        // Show specific error messages
+        if (errors.categories) {
+          toast.error("Please select at least one category")
+        } else if (errors.name) {
+          toast.error("Please enter a valid name")
+        } else if (errors.price) {
+          toast.error("Please enter a valid price")
+        } else {
+          toast.error("Please fix form errors before saving")
+        }
+        return
+      }
+      
+      const formData = form.getValues()
+      const itemData = {
+        ...formData,
+        status,
+        id: item?.id || Date.now().toString(),
+      }
+      
+      console.log("Form is dirty:", isDirty)
+      console.log("Form data:", formData)
+      console.log("Saving item data:", itemData)
+      
+      // Call onSave and wait for it to complete
+      console.log("Calling onSave with:", itemData)
+      await onSave(itemData)
+      console.log("onSave completed successfully")
+      
+      // Reset form to clean state after successful save
+      form.reset()
+      toast.success("Item saved successfully!")
+    } catch (error) {
+      console.error("Save error:", error)
+      toast.error("Failed to save item")
     } finally {
       setIsSaving(false)
     }
@@ -125,6 +253,54 @@ export function ItemDrawer({ item, isOpen, onClose, onSave, onDelete }: ItemDraw
     }
   }
 
+  // Photo upload handlers
+  const handlePhotoUpload = async (file: File) => {
+    try {
+      // Convert file to data URL for preview
+      const reader = new FileReader()
+      reader.onload = (e) => {
+        const imageUrl = e.target?.result as string
+        form.setValue("image", imageUrl, { shouldDirty: true, shouldValidate: true })
+        
+        // Update photo state for PhotoUpload component
+        setCurrentPhoto({
+          id: Date.now().toString(),
+          url: imageUrl,
+          thumbnailUrl: imageUrl,
+          status: "approved",
+          uploadedAt: new Date(),
+          approvedAt: new Date(),
+          metadata: {
+            size: file.size,
+            width: 800,
+            height: 800,
+            format: file.type.split('/')[1] as 'jpg' | 'png' | 'webp',
+          },
+        })
+      }
+      reader.readAsDataURL(file)
+      
+      toast.success("Photo uploaded successfully")
+    } catch (error) {
+      toast.error("Failed to upload photo")
+    }
+  }
+
+  const handlePhotoReplace = async (file: File) => {
+    await handlePhotoUpload(file)
+  }
+
+  const handlePhotoRemove = async () => {
+    form.setValue("image", "", { shouldDirty: true, shouldValidate: true })
+    setCurrentPhoto(undefined)
+    toast.success("Photo removed")
+  }
+
+  const handlePhotoWithdraw = async () => {
+    // For now, just remove the photo
+    await handlePhotoRemove()
+  }
+
   const nameValue = form.watch("name")
   const descriptionValue = form.watch("description")
   const statusValue = form.watch("status")
@@ -132,37 +308,85 @@ export function ItemDrawer({ item, isOpen, onClose, onSave, onDelete }: ItemDraw
   const dietaryTagsValue = form.watch("dietaryTags")
   const tagsValue = form.watch("tags")
 
+  const getDietaryEmoji = (tag: string) => {
+    const emojiMap: Record<string, string> = {
+      'vegetarian': '🥬',
+      'vegan': '🌱',
+      'gluten-free': '🌾',
+      'dairy-free': '🥛',
+      'nut-free': '🥜',
+      'sugar-free': '🍯',
+      'keto': '🥑',
+      'paleo': '🥩',
+      'low-carb': '🥗',
+      'high-protein': '💪',
+      'organic': '🌿',
+      'raw': '🥕',
+      'halal': '☪️',
+      'kosher': '✡️'
+    }
+    return emojiMap[tag] || '🥗'
+  }
+
+  const getAllergenEmoji = (allergen: string) => {
+    const emojiMap: Record<string, string> = {
+      'nuts': '🥜',
+      'dairy': '🥛',
+      'shellfish': '🦐',
+      'gluten': '🌾',
+      'soy': '🫘',
+      'eggs': '🥚',
+      'peanuts': '🥜',
+      'tree nuts': '🌰',
+      'fish': '🐟',
+      'sesame': '🌰',
+      'mustard': '🌶️',
+      'celery': '🥬',
+      'lupin': '🫘',
+      'molluscs': '🐚'
+    }
+    return emojiMap[allergen.toLowerCase()] || '⚠️'
+  }
+
   return (
     <Sheet open={isOpen} onOpenChange={handleClose}>
       <SheetContent
         side="right"
-        className={cn("w-full p-0 sm:max-w-[480px]", "md:w-[480px]", "max-md:h-[85vh] max-md:rounded-t-3xl")}
+        className={cn(
+          "w-full p-0 flex flex-col h-full",
+          "sm:max-w-[480px] md:w-[480px]",
+          "max-md:h-screen max-md:rounded-none max-md:border-none"
+        )}
       >
         {/* Header */}
         <div className="sticky top-0 z-10 border-b bg-white">
-          <div className="flex items-center justify-between px-6 py-4">
+          <div className="flex items-center justify-between px-6 py-3">
             <div className="flex items-center gap-3">
               <Button variant="ghost" size="icon" onClick={handleClose} className="size-8">
                 <X className="size-4" />
               </Button>
-              <SheetTitle className="text-lg font-semibold">{item ? "Edit Item" : "New Item"}</SheetTitle>
+              <SheetTitle className="text-lg font-semibold">
+                {originalItem ? "Edit Item" : "New Item"}
+              </SheetTitle>
             </div>
 
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="size-8">
-                  <MoreVertical className="size-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem>Duplicate Item</DropdownMenuItem>
-                <DropdownMenuItem>View History</DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-red-600" onClick={() => setShowDeleteConfirm(true)}>
-                  Delete Item
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {item && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="size-8">
+                    <MoreVertical className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem>Duplicate Item</DropdownMenuItem>
+                  <DropdownMenuItem>View History</DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem className="text-red-600" onClick={() => setShowDeleteConfirm(true)}>
+                    Delete Item
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
 
           {/* Unsaved Changes Banner */}
@@ -183,8 +407,8 @@ export function ItemDrawer({ item, isOpen, onClose, onSave, onDelete }: ItemDraw
         </div>
 
         {/* Tabs */}
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col h-full">
-          <div className="sticky top-[73px] z-10 border-b bg-white">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col flex-1 min-h-0">
+          <div className="sticky top-[55px] z-10 border-b bg-white">
             <TabsList className="w-full justify-start rounded-none border-0 bg-transparent p-0">
               <TabsTrigger
                 value="basic"
@@ -207,40 +431,21 @@ export function ItemDrawer({ item, isOpen, onClose, onSave, onDelete }: ItemDraw
             </TabsList>
           </div>
 
-          <ScrollArea className="flex-1">
+          <div className="flex-1 overflow-y-auto">
             <div className="p-6">
               {/* TAB 1: BASIC */}
               <TabsContent value="basic" className="mt-0 space-y-6">
                 {/* Photo Upload */}
                 <div className="space-y-2">
                   <Label>Photo</Label>
-                  <div className="flex flex-col items-center gap-3">
-                    <div className="relative aspect-square w-48 overflow-hidden rounded-lg border-2 border-dashed border-gray-300 bg-gray-50">
-                      {form.watch("image") ? (
-                        <img
-                          src={form.watch("image") || "/placeholder.svg"}
-                          alt="Item preview"
-                          className="size-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex size-full items-center justify-center">
-                          <Upload className="size-8 text-gray-400" />
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex gap-2">
-                      <Button variant="outline" size="sm">
-                        <Upload className="mr-2 size-4" />
-                        Change Photo
-                      </Button>
-                      {form.watch("image") && (
-                        <Button variant="outline" size="sm" onClick={() => form.setValue("image", "")}>
-                          <Trash2 className="mr-2 size-4" />
-                          Remove
-                        </Button>
-                      )}
-                    </div>
-                  </div>
+                  <PhotoUpload
+                    currentPhoto={currentPhoto}
+                    onUpload={handlePhotoUpload}
+                    onReplace={handlePhotoReplace}
+                    onRemove={handlePhotoRemove}
+                    onWithdraw={handlePhotoWithdraw}
+                    guidelines={true}
+                  />
                 </div>
 
                 <Separator />
@@ -307,7 +512,23 @@ export function ItemDrawer({ item, isOpen, onClose, onSave, onDelete }: ItemDraw
                       Item won't be visible to customers without a category
                     </div>
                   )}
-                  {/* Category selection would go here */}
+                  <CategorySelector
+                    categories={(categories || []).map(cat => ({
+                      id: cat.id,
+                      label: cat.name,
+                      icon: cat.emoji ? () => <span className="text-lg">{cat.emoji}</span> : undefined
+                    }))}
+                    selected={form.watch("categories") || []}
+                    onChange={(selectedIds) => {
+                      form.setValue("categories", selectedIds, { shouldDirty: true, shouldValidate: true })
+                    }}
+                    placeholder="Search categories..."
+                  />
+                  {form.formState.errors.categories && (
+                    <div className="text-xs text-red-500 mt-1">
+                      {form.formState.errors.categories.message}
+                    </div>
+                  )}
                 </div>
 
                 <Separator />
@@ -334,13 +555,15 @@ export function ItemDrawer({ item, isOpen, onClose, onSave, onDelete }: ItemDraw
                               form.setValue(
                                 "dietaryTags",
                                 current.filter((t) => t !== tag),
+                                { shouldDirty: true, shouldValidate: true }
                               )
                             } else {
-                              form.setValue("dietaryTags", [...current, tag])
+                              form.setValue("dietaryTags", [...current, tag], { shouldDirty: true, shouldValidate: true })
                             }
                           }}
                         >
-                          {dietaryTagsValue?.includes(tag) && <Check className="mr-1 size-3" />}
+                          {dietaryTagsValue?.includes(tag) && <Check className="mr-0.5 size-3" />}
+                          <span className="mr-0.5">{getDietaryEmoji(tag)}</span>
                           {tag.charAt(0).toUpperCase() + tag.slice(1)}
                         </Button>
                       ))}
@@ -351,10 +574,10 @@ export function ItemDrawer({ item, isOpen, onClose, onSave, onDelete }: ItemDraw
                     <Label>Attributes</Label>
                     <div className="flex flex-wrap gap-2">
                       {[
-                        { value: "spicy", label: "Spicy 🌶️" },
-                        { value: "popular", label: "Popular 🔥" },
-                        { value: "new", label: "New ✨" },
-                        { value: "chef-pick", label: "Chef's Pick 👨‍🍳" },
+                        { value: "spicy", label: "Spicy", emoji: "🌶️" },
+                        { value: "popular", label: "Popular", emoji: "🔥" },
+                        { value: "new", label: "New", emoji: "✨" },
+                        { value: "chef-pick", label: "Chef's Pick", emoji: "👨‍🍳" },
                       ].map((tag) => (
                         <Button
                           key={tag.value}
@@ -370,13 +593,15 @@ export function ItemDrawer({ item, isOpen, onClose, onSave, onDelete }: ItemDraw
                               form.setValue(
                                 "tags",
                                 current.filter((t) => t !== tag.value),
+                                { shouldDirty: true, shouldValidate: true }
                               )
                             } else {
-                              form.setValue("tags", [...current, tag.value])
+                              form.setValue("tags", [...current, tag.value], { shouldDirty: true, shouldValidate: true })
                             }
                           }}
                         >
-                          {tagsValue?.includes(tag.value) && <Check className="mr-1 size-3" />}
+                          {tagsValue?.includes(tag.value) && <Check className="mr-0.5 size-3" />}
+                          <span className="mr-0.5">{tag.emoji}</span>
                           {tag.label}
                         </Button>
                       ))}
@@ -398,7 +623,7 @@ export function ItemDrawer({ item, isOpen, onClose, onSave, onDelete }: ItemDraw
                       placeholder="e.g., 350"
                       value={form.watch("nutrition.calories") || ""}
                       onChange={(e) =>
-                        form.setValue("nutrition.calories", Number.parseInt(e.target.value) || undefined)
+                        form.setValue("nutrition.calories", Number.parseInt(e.target.value) || undefined, { shouldDirty: true, shouldValidate: true })
                       }
                     />
                   </div>
@@ -422,13 +647,15 @@ export function ItemDrawer({ item, isOpen, onClose, onSave, onDelete }: ItemDraw
                                 form.setValue(
                                   "nutrition.allergens",
                                   allergens.filter((a) => a !== allergen.toLowerCase()),
+                                  { shouldDirty: true, shouldValidate: true }
                                 )
                               } else {
-                                form.setValue("nutrition.allergens", [...allergens, allergen.toLowerCase()])
+                                form.setValue("nutrition.allergens", [...allergens, allergen.toLowerCase()], { shouldDirty: true, shouldValidate: true })
                               }
                             }}
                           >
-                            {isSelected && <Check className="mr-1 size-3" />}
+                            {isSelected && <Check className="mr-0.5 size-3" />}
+                            <span className="mr-0.5">{getAllergenEmoji(allergen)}</span>
                             {allergen}
                           </Button>
                         )
@@ -474,6 +701,7 @@ export function ItemDrawer({ item, isOpen, onClose, onSave, onDelete }: ItemDraw
                                     form.setValue(
                                       "customizationGroups",
                                       groups.filter((_, i) => i !== index),
+                                      { shouldDirty: true, shouldValidate: true }
                                     )
                                   }}
                                 >
@@ -501,7 +729,9 @@ export function ItemDrawer({ item, isOpen, onClose, onSave, onDelete }: ItemDraw
 
                   <RadioGroup
                     value={availabilityModeValue}
-                    onValueChange={(value: "menu-hours" | "custom") => form.setValue("availabilityMode", value)}
+                    onValueChange={(value: "menu-hours" | "custom") => {
+                      form.setValue("availabilityMode", value, { shouldDirty: true, shouldValidate: true })
+                    }}
                   >
                     <div className="flex items-start space-x-3">
                       <RadioGroupItem value="menu-hours" id="menu-hours" />
@@ -539,7 +769,9 @@ export function ItemDrawer({ item, isOpen, onClose, onSave, onDelete }: ItemDraw
 
                   <RadioGroup
                     value={statusValue}
-                    onValueChange={(value: MenuItem["status"]) => form.setValue("status", value)}
+                    onValueChange={(value: MenuItem["status"]) => {
+                      form.setValue("status", value, { shouldDirty: true, shouldValidate: true })
+                    }}
                   >
                     <div className="flex items-start space-x-3">
                       <RadioGroupItem value="live" id="live" />
@@ -577,7 +809,7 @@ export function ItemDrawer({ item, isOpen, onClose, onSave, onDelete }: ItemDraw
                 </div>
               </TabsContent>
             </div>
-          </ScrollArea>
+          </div>
         </Tabs>
 
         {/* Footer */}
@@ -599,6 +831,17 @@ export function ItemDrawer({ item, isOpen, onClose, onSave, onDelete }: ItemDraw
           </div>
         </SheetFooter>
       </SheetContent>
+
+      {/* Unsaved Changes Modal */}
+      <UnsavedChangesModal
+        open={showUnsavedModal}
+        onOpenChange={setShowUnsavedModal}
+        onDiscard={handleDiscardChanges}
+        onSave={handleSaveAndClose}
+        onCancel={handleCancelUnsaved}
+        isSaving={isSaving}
+      />
     </Sheet>
   )
 }
+

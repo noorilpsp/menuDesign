@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge"
 import { ImageIcon, Upload, CheckCircle, Clock, XCircle, AlertCircle, Trash2, X, Lightbulb } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
+import { PhotoGuidelines } from "@/components/photo-guidelines"
 
 export function PhotoUpload({
   currentPhoto,
@@ -337,8 +338,14 @@ export function PhotoUpload({
       {guidelines && (
         <Button variant="ghost" onClick={() => setShowGuidelines(!showGuidelines)} className="w-full">
           <Lightbulb className="mr-2 h-4 w-4" />
-          View Photo Guidelines
+          {showGuidelines ? "Hide Photo Guidelines" : "View Photo Guidelines"}
         </Button>
+      )}
+
+      {showGuidelines && guidelines && (
+        <div className="mt-4">
+          <PhotoGuidelines />
+        </div>
       )}
     </div>
   )

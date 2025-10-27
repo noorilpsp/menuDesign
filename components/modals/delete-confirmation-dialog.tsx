@@ -19,7 +19,7 @@ interface DeleteConfirmationDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onConfirm: () => void
-  entityType: "item" | "category" | "menu" | "customization"
+  entityType?: "item" | "category" | "menu" | "customization"
   entityName: string
   variant?: "simple" | "strict"
   warningMessage?: string
@@ -53,7 +53,8 @@ export function DeleteConfirmationDialog({
     setIsDeleting(true)
     try {
       await onConfirm()
-      toast.success(`${entityType.charAt(0).toUpperCase() + entityType.slice(1)} deleted successfully`)
+      const entityTypeText = entityType ? entityType.charAt(0).toUpperCase() + entityType.slice(1) : "Item"
+      toast.success(`${entityTypeText} deleted successfully`)
       handleClose()
     } catch (error) {
       toast.error("Failed to delete")
@@ -79,7 +80,7 @@ export function DeleteConfirmationDialog({
               <DialogTitle>Delete {entityName}?</DialogTitle>
             </div>
           </div>
-          <DialogDescription className="text-left">{contextMessages[entityType]}</DialogDescription>
+          <DialogDescription className="text-left">{entityType ? contextMessages[entityType] : "This item will be deleted."}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
@@ -113,7 +114,7 @@ export function DeleteConfirmationDialog({
             Cancel
           </Button>
           <Button variant="destructive" onClick={handleConfirm} disabled={!isConfirmationValid || isDeleting}>
-            Delete {entityType.charAt(0).toUpperCase() + entityType.slice(1)}
+            Delete {entityType ? entityType.charAt(0).toUpperCase() + entityType.slice(1) : "Item"}
           </Button>
         </DialogFooter>
       </DialogContent>

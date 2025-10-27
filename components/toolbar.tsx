@@ -31,11 +31,21 @@ interface ToolbarProps {
   isCollapsed: boolean
   onToggleCollapse: () => void
   totalItems?: number
+  categories?: Array<{ id: string; name: string; emoji?: string }>
 }
 
 const mockCategories = ["Appetizers", "Salads", "Pizzas", "Pasta", "Desserts"]
 const mockTags = ["Vegan", "Vegetarian", "Gluten-Free", "Spicy", "Popular", "New"]
 const statusOptions = ["All", "Live", "Draft", "Hidden", "Sold Out"]
+
+const tagsWithEmojis = [
+  { value: "Vegan", label: "Vegan", emoji: "🌱" },
+  { value: "Vegetarian", label: "Vegetarian", emoji: "🥬" },
+  { value: "Gluten-Free", label: "Gluten-Free", emoji: "🌾" },
+  { value: "Spicy", label: "Spicy", emoji: "🌶️" },
+  { value: "Popular", label: "Popular", emoji: "🔥" },
+  { value: "New", label: "New", emoji: "✨" }
+]
 
 export function Toolbar({
   searchQuery,
@@ -52,6 +62,7 @@ export function Toolbar({
   isCollapsed,
   onToggleCollapse,
   totalItems = 127,
+  categories,
 }: ToolbarProps) {
   const [localSearchQuery, setLocalSearchQuery] = useState(searchQuery)
   const [isSearching, setIsSearching] = useState(false)
@@ -83,10 +94,10 @@ export function Toolbar({
     return () => window.removeEventListener("keydown", handleKeyDown)
   }, [])
 
-  const handleCategoryToggle = (category: string) => {
-    const newCategories = selectedCategories.includes(category)
-      ? selectedCategories.filter((c) => c !== category)
-      : [...selectedCategories, category]
+  const handleCategoryToggle = (categoryId: string) => {
+    const newCategories = selectedCategories.includes(categoryId)
+      ? selectedCategories.filter((c) => c !== categoryId)
+      : [...selectedCategories, categoryId]
     onCategoriesChange(newCategories)
   }
 
@@ -105,13 +116,26 @@ export function Toolbar({
 
   const hasActiveFilters =
     selectedStatus !== "All" || selectedCategories.length > 0 || selectedTags.length > 0 || searchQuery !== ""
+  
+  // Calculate search width based on number of active filters
+  const getSearchWidth = () => {
+    const activeFilterCount = (selectedStatus !== "All" ? 1 : 0) + 
+                            selectedCategories.length + 
+                            selectedTags.length + 
+                            (searchQuery !== "" ? 1 : 0)
+    
+    if (activeFilterCount === 0) return '280px'
+    if (activeFilterCount <= 2) return '240px'
+    if (activeFilterCount <= 4) return '200px'
+    return '180px'
+  }
 
   return (
-    <div className="bg-white border-b border-gray-200">
+    <div className="bg-white border-b border-gray-200 overflow-x-hidden">
       {/* Desktop Layout */}
-      <div className="hidden lg:flex items-center justify-between gap-3 h-16 px-6">
-        {/* Left: Search */}
-        <div className="relative w-80">
+      <div className="hidden lg:flex items-center gap-3 h-16 px-6 w-full">
+        {/* Left: Search - Dynamic width based on filters */}
+        <div className="relative" style={{width: getSearchWidth(), transition: 'width 0.2s ease'}}>
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
           <Input
             id="toolbar-search"
@@ -119,7 +143,7 @@ export function Toolbar({
             placeholder={`Search ${totalItems} items...`}
             value={localSearchQuery}
             onChange={(e) => handleSearchChange(e.target.value)}
-            className="pl-9 pr-16"
+            className="pl-9 pr-16 w-full"
             aria-describedby="search-count"
             aria-label="Search menu items"
           />
@@ -134,11 +158,11 @@ export function Toolbar({
         </div>
 
         {/* Center: Filters */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-1 min-w-0 overflow-x-auto scrollbar-hide">
           {/* Status Filter */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="gap-2 bg-transparent">
+              <Button variant="outline" size="sm" className="gap-2 bg-transparent whitespace-nowrap">
                 Status: {selectedStatus}
                 {selectedStatus !== "All" && (
                   <Badge variant="secondary" className="ml-1 h-5 w-5 rounded-full p-0 flex items-center justify-center">
@@ -164,7 +188,7 @@ export function Toolbar({
           {/* Category Filter */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="gap-2 bg-transparent">
+              <Button variant="outline" size="sm" className="gap-2 bg-transparent whitespace-nowrap">
                 Categories
                 {selectedCategories.length > 0 && (
                   <Badge
@@ -179,13 +203,14 @@ export function Toolbar({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-56">
-              {mockCategories.map((category) => (
+              {(categories || []).map((category) => (
                 <DropdownMenuCheckboxItem
-                  key={category}
-                  checked={selectedCategories.includes(category)}
-                  onCheckedChange={() => handleCategoryToggle(category)}
+                  key={category.id}
+                  checked={selectedCategories.includes(category.id)}
+                  onCheckedChange={() => handleCategoryToggle(category.id)}
                 >
-                  {category}
+                  <span className="mr-2">{category.emoji || "📂"}</span>
+                  {category.name}
                 </DropdownMenuCheckboxItem>
               ))}
             </DropdownMenuContent>
@@ -194,7 +219,7 @@ export function Toolbar({
           {/* Tags Filter */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="gap-2 bg-transparent">
+              <Button variant="outline" size="sm" className="gap-2 bg-transparent whitespace-nowrap">
                 Tags
                 {selectedTags.length > 0 && (
                   <Badge
@@ -209,13 +234,14 @@ export function Toolbar({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-56">
-              {mockTags.map((tag) => (
+              {tagsWithEmojis.map((tag) => (
                 <DropdownMenuCheckboxItem
-                  key={tag}
-                  checked={selectedTags.includes(tag)}
-                  onCheckedChange={() => handleTagToggle(tag)}
+                  key={tag.value}
+                  checked={selectedTags.includes(tag.value)}
+                  onCheckedChange={() => handleTagToggle(tag.value)}
                 >
-                  {tag}
+                  <span className="mr-2">{tag.emoji}</span>
+                  {tag.label}
                 </DropdownMenuCheckboxItem>
               ))}
             </DropdownMenuContent>
@@ -227,7 +253,7 @@ export function Toolbar({
               variant="ghost"
               size="sm"
               onClick={handleClearFilters}
-              className="text-sm text-gray-600 hover:text-gray-900"
+              className="text-sm text-gray-600 hover:text-gray-900 whitespace-nowrap"
             >
               Clear all
             </Button>
@@ -235,7 +261,7 @@ export function Toolbar({
         </div>
 
         {/* Right: Actions */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-shrink-0">
           {/* View Toggle */}
           <ToggleGroup
             type="single"
@@ -270,7 +296,7 @@ export function Toolbar({
       </div>
 
       {/* Tablet Layout (768-1023px) */}
-      <div className="hidden md:flex lg:hidden flex-col gap-3 p-4">
+      <div className="hidden md:flex lg:hidden flex-col gap-3 p-4 overflow-x-hidden">
         {/* Row 1: Search + View Toggle */}
         <div className="flex items-center gap-3">
           <div className="relative flex-1">
@@ -343,13 +369,14 @@ export function Toolbar({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-56">
-                {mockCategories.map((category) => (
+                {(categories || []).map((category) => (
                   <DropdownMenuCheckboxItem
-                    key={category}
-                    checked={selectedCategories.includes(category)}
-                    onCheckedChange={() => handleCategoryToggle(category)}
+                    key={category.id}
+                    checked={selectedCategories.includes(category.id)}
+                    onCheckedChange={() => handleCategoryToggle(category.id)}
                   >
-                    {category}
+                    <span className="mr-2">{category.emoji || "📂"}</span>
+                    {category.name}
                   </DropdownMenuCheckboxItem>
                 ))}
               </DropdownMenuContent>
@@ -369,13 +396,14 @@ export function Toolbar({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-56">
-                {mockTags.map((tag) => (
+                {tagsWithEmojis.map((tag) => (
                   <DropdownMenuCheckboxItem
-                    key={tag}
-                    checked={selectedTags.includes(tag)}
-                    onCheckedChange={() => handleTagToggle(tag)}
+                    key={tag.value}
+                    checked={selectedTags.includes(tag.value)}
+                    onCheckedChange={() => handleTagToggle(tag.value)}
                   >
-                    {tag}
+                    <span className="mr-2">{tag.emoji}</span>
+                    {tag.label}
                   </DropdownMenuCheckboxItem>
                 ))}
               </DropdownMenuContent>
@@ -397,25 +425,30 @@ export function Toolbar({
             <ChevronsUpDown className="h-4 w-4" />
           </Button>
 
-          <Button onClick={onAddItem} className="bg-orange-600 hover:bg-orange-700 whitespace-nowrap">
-            <Plus className="h-4 w-4 mr-2" />
+          <Button onClick={onAddItem} className="bg-orange-600 hover:bg-orange-700 whitespace-nowrap h-10 w-40 px-6 text-base font-semibold">
+            <Plus className="h-5 w-5 mr-2" />
             New Item
           </Button>
         </div>
       </div>
 
       {/* Mobile Layout (<768px) */}
-      <div className="flex md:hidden flex-col gap-3 p-4">
+      <div className="flex md:hidden flex-col gap-3 p-4 overflow-x-hidden">
         {/* Search */}
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-          <Input
-            type="text"
-            placeholder={`Search ${totalItems} items...`}
-            value={localSearchQuery}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            className="pl-9"
-          />
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <Input
+              type="text"
+              placeholder={`Search ${totalItems} items...`}
+              value={localSearchQuery}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+          <Button variant="outline" size="icon" onClick={onToggleCollapse} aria-label="Collapse categories">
+            <ChevronsUpDown className="h-4 w-4" />
+          </Button>
         </div>
 
         {/* Filters - Horizontal Scroll */}
@@ -460,13 +493,14 @@ export function Toolbar({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-56">
-              {mockCategories.map((category) => (
+              {(categories || []).map((category) => (
                 <DropdownMenuCheckboxItem
-                  key={category}
-                  checked={selectedCategories.includes(category)}
-                  onCheckedChange={() => handleCategoryToggle(category)}
+                  key={category.id}
+                  checked={selectedCategories.includes(category.id)}
+                  onCheckedChange={() => handleCategoryToggle(category.id)}
                 >
-                  {category}
+                  <span className="mr-2">{category.emoji || "📂"}</span>
+                  {category.name}
                 </DropdownMenuCheckboxItem>
               ))}
             </DropdownMenuContent>
@@ -486,13 +520,14 @@ export function Toolbar({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-56">
-              {mockTags.map((tag) => (
+              {tagsWithEmojis.map((tag) => (
                 <DropdownMenuCheckboxItem
-                  key={tag}
-                  checked={selectedTags.includes(tag)}
-                  onCheckedChange={() => handleTagToggle(tag)}
+                  key={tag.value}
+                  checked={selectedTags.includes(tag.value)}
+                  onCheckedChange={() => handleTagToggle(tag.value)}
                 >
-                  {tag}
+                  <span className="mr-2">{tag.emoji}</span>
+                  {tag.label}
                 </DropdownMenuCheckboxItem>
               ))}
             </DropdownMenuContent>
@@ -512,23 +547,6 @@ export function Toolbar({
 
         {/* Actions */}
         <div className="flex items-center gap-2">
-          <ToggleGroup
-            type="single"
-            value={selectedView}
-            onValueChange={(value) => value && onViewChange(value as "grid" | "list")}
-            className="flex-1"
-          >
-            <ToggleGroupItem value="grid" aria-label="Grid view" className="flex-1">
-              <Grid3x3 className="h-4 w-4" />
-            </ToggleGroupItem>
-            <ToggleGroupItem value="list" aria-label="List view" className="flex-1">
-              <List className="h-4 w-4" />
-            </ToggleGroupItem>
-          </ToggleGroup>
-
-          <Button variant="outline" size="icon" onClick={onToggleCollapse} aria-label="Collapse categories">
-            <ChevronsUpDown className="h-4 w-4" />
-          </Button>
         </div>
 
         {/* Add Button - Full Width */}

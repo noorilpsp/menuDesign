@@ -7,9 +7,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
@@ -47,10 +44,10 @@ export function SelectionToolbar({
             checked={isAllSelected}
             onCheckedChange={onSelectAll}
             aria-label="Select all visible items"
-            className="border-white data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500"
+            className="border-white data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500 min-h-0 min-w-0"
             ref={(el) => {
               if (el && isIndeterminate) {
-                el.indeterminate = true
+                (el as any).indeterminate = true
               }
             }}
           />
@@ -58,7 +55,7 @@ export function SelectionToolbar({
             <span className="text-sm font-medium" aria-live="polite">
               {selectedCount} {selectedCount === 1 ? "item" : "items"} selected
             </span>
-            <button onClick={onClearSelection} className="text-xs text-gray-300 hover:text-white underline text-left">
+            <button onClick={onClearSelection} className="text-xs text-gray-300 hover:text-white underline text-left min-h-0 min-w-0">
               Clear selection
             </button>
           </div>
@@ -73,7 +70,7 @@ export function SelectionToolbar({
                   size="sm"
                   variant="ghost"
                   onClick={() => onQuickAction("mark-live")}
-                  className="text-green-400 hover:text-green-300 hover:bg-green-950/50"
+                  className="text-green-400 hover:text-green-300 hover:bg-green-950/50 min-h-0 min-w-0"
                 >
                   <CheckCircle className="w-5 h-5" />
                 </Button>
@@ -87,7 +84,7 @@ export function SelectionToolbar({
                   size="sm"
                   variant="ghost"
                   onClick={() => onQuickAction("mark-soldout")}
-                  className="text-amber-400 hover:text-amber-300 hover:bg-amber-950/50"
+                  className="text-amber-400 hover:text-amber-300 hover:bg-amber-950/50 min-h-0 min-w-0"
                 >
                   <AlertCircle className="w-5 h-5" />
                 </Button>
@@ -101,7 +98,7 @@ export function SelectionToolbar({
                   size="sm"
                   variant="ghost"
                   onClick={() => onQuickAction("hide")}
-                  className="text-gray-400 hover:text-gray-300 hover:bg-gray-800"
+                  className="text-gray-400 hover:text-gray-300 hover:bg-gray-800 min-h-0 min-w-0"
                 >
                   <EyeOff className="w-5 h-5" />
                 </Button>
@@ -115,7 +112,7 @@ export function SelectionToolbar({
                   size="sm"
                   variant="ghost"
                   onClick={() => onQuickAction("duplicate")}
-                  className="text-blue-400 hover:text-blue-300 hover:bg-blue-950/50"
+                  className="text-blue-400 hover:text-blue-300 hover:bg-blue-950/50 min-h-0 min-w-0"
                 >
                   <Copy className="w-5 h-5" />
                 </Button>
@@ -129,53 +126,30 @@ export function SelectionToolbar({
         <div className="flex items-center gap-2">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="secondary" className="bg-white text-gray-900 hover:bg-gray-100">
+              <Button size="sm" variant="secondary" className="bg-white text-gray-900 hover:bg-gray-100 min-h-0 min-w-0">
                 <MoreVertical className="w-4 h-4 mr-2" />
                 More Actions
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuContent align="end" className="w-56 z-50 overflow-visible">
               {/* Status Actions */}
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>
-                  <CheckCircle className="w-4 h-4 mr-2" />
-                  Set Status To
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
-                  <DropdownMenuItem onClick={() => onMoreAction("status-live")}>🟢 Live</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onMoreAction("status-draft")}>📝 Draft</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onMoreAction("status-hidden")}>👻 Hidden</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onMoreAction("status-soldout-today")}>
-                    🔴 Sold Out - Today only
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onMoreAction("status-soldout-indefinite")}>
-                    ⛔ Sold Out - Indefinitely
-                  </DropdownMenuItem>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
+              <DropdownMenuItem onClick={() => onMoreAction("set-status")}>
+                <CheckCircle className="w-4 h-4 mr-2" />
+                Set Status To
+              </DropdownMenuItem>
 
               <DropdownMenuSeparator />
 
               {/* Tag Actions */}
-              <DropdownMenuItem onClick={() => onMoreAction("add-tags")}>
+              <DropdownMenuItem onClick={() => onMoreAction("tags")}>
                 <Tag className="w-4 h-4 mr-2" />
-                Add Tags
+                Tags
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => onMoreAction("remove-tags")}>
-                <Tag className="w-4 h-4 mr-2" />
-                Remove Tags
-              </DropdownMenuItem>
-
-              <DropdownMenuSeparator />
 
               {/* Category Actions */}
-              <DropdownMenuItem onClick={() => onMoreAction("add-category")}>
+              <DropdownMenuItem onClick={() => onMoreAction("categories")}>
                 <FolderPlus className="w-4 h-4 mr-2" />
-                Add to Category
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => onMoreAction("remove-category")}>
-                <FolderPlus className="w-4 h-4 mr-2" />
-                Remove from Category
+                Categories
               </DropdownMenuItem>
 
               <DropdownMenuSeparator />
@@ -188,7 +162,7 @@ export function SelectionToolbar({
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <Button size="sm" variant="ghost" onClick={onClearSelection} className="text-white hover:bg-gray-800">
+          <Button size="sm" variant="ghost" onClick={onClearSelection} className="text-white hover:bg-gray-800 min-h-0 min-w-0">
             <X className="w-5 h-5" />
           </Button>
         </div>

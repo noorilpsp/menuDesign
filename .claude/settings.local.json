@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git remote add origin https://github.com/noorilpsp/menuDesign.git)",
+      "Bash(git push -u origin master)",
+      "Bash(mkdir -p \"app/(dashboard)/menu/overview\" \"app/(dashboard)/menu/menus\" \"app/(dashboard)/menu/categories\" \"app/(dashboard)/menu/items\" \"app/(dashboard)/menu/customizations\")"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

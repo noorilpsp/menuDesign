@@ -11,6 +11,7 @@ export interface Category {
 
 export interface CategoriesContentProps {
   categories: Category[]
+  items?: any[] // Menu items to count associations
   onCreateCategory: () => void
   onEditCategory: (id: string) => void
   onDeleteCategory: (id: string) => void

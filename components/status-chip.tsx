@@ -31,7 +31,7 @@ const statusConfig = {
 }
 
 export function StatusChip({ status, size = "md" }: StatusChipProps) {
-  const config = statusConfig[status]
+  const config = statusConfig[status] || statusConfig.draft
 
   const sizeClasses = {
     sm: "text-xs px-2 py-1 rounded-md",

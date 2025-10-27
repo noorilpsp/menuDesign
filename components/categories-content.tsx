@@ -2,7 +2,8 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
@@ -16,12 +17,13 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/empty-state"
-import { DeleteConfirmationDialog } from "@/components/modals/delete-confirmation-dialog"
+// import { DeleteConfirmationDialog } from "@/components/modals/delete-confirmation-dialog"
 import { GripVertical, FolderOpen, MoreVertical, Edit, Trash2, Plus, Info, AlertTriangle, X, Eye } from "lucide-react"
 import type { Category, CategoriesContentProps } from "@/types/category"
 
 export function CategoriesContent({
   categories,
+  items = [],
   onCreateCategory,
   onEditCategory,
   onDeleteCategory,
@@ -29,11 +31,17 @@ export function CategoriesContent({
   uncategorizedCount = 0,
   isLoading = false,
 }: CategoriesContentProps) {
+  const router = useRouter()
   const [showInfoBanner, setShowInfoBanner] = useState(true)
   const [draggedId, setDraggedId] = useState<string | null>(null)
   const [dragOverId, setDragOverId] = useState<string | null>(null)
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
-  const [categoryToDelete, setCategoryToDelete] = useState<Category | null>(null)
+  // Removed local delete dialog state - using parent's dialog instead
+
+  // Clean up drag state when categories change (e.g., after deletion)
+  useEffect(() => {
+    setDraggedId(null)
+    setDragOverId(null)
+  }, [categories])
 
   const handleDragStart = (id: string) => {
     setDraggedId(id)
@@ -65,17 +73,43 @@ export function CategoriesContent({
     setDragOverId(null)
   }
 
+  const [showDeleteModal, setShowDeleteModal] = useState(false)
+  const [categoryToDelete, setCategoryToDelete] = useState<Category | null>(null)
+
   const handleDeleteClick = (category: Category) => {
     setCategoryToDelete(category)
-    setDeleteDialogOpen(true)
+    setShowDeleteModal(true)
   }
 
-  const handleDeleteConfirm = () => {
+  // Count items in the category to be deleted (fallback method)
+  const getItemsInCategory = (categoryId: string) => {
+    return items.filter(item => 
+      item.categories && item.categories.includes(categoryId)
+    ).length
+  }
+
+  const handleConfirmDelete = () => {
     if (categoryToDelete) {
+      // Direct delete - no additional confirmation needed
       onDeleteCategory(categoryToDelete.id)
-      setDeleteDialogOpen(false)
+      setShowDeleteModal(false)
       setCategoryToDelete(null)
     }
+  }
+
+  const handleCancelDelete = () => {
+    setShowDeleteModal(false)
+    setCategoryToDelete(null)
+  }
+
+  const handleViewItems = (categoryId: string) => {
+    // Navigate to items page with category filter
+    router.push(`/menu/items?category=${categoryId}`)
+  }
+
+  const handleViewUncategorizedItems = () => {
+    // Navigate to items page with uncategorized filter
+    router.push('/menu/items?uncategorized=true')
   }
 
   if (isLoading) {
@@ -156,7 +190,12 @@ export function CategoriesContent({
             <h4 className="text-sm font-semibold text-amber-900 mb-1">{uncategorizedCount} items are uncategorized</h4>
             <p className="text-sm text-amber-800">Uncategorized items won't be visible to customers</p>
           </div>
-          <Button variant="outline" size="sm" className="flex-shrink-0 bg-transparent">
+          <Button 
+            variant="outline" 
+            size="sm" 
+            className="flex-shrink-0 bg-transparent"
+            onClick={handleViewUncategorizedItems}
+          >
             View Uncategorized Items
           </Button>
         </div>
@@ -236,7 +275,7 @@ export function CategoriesContent({
                         <Edit className="w-4 h-4 mr-2" />
                         Edit Category
                       </DropdownMenuItem>
-                      <DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleViewItems(category.id)}>
                         <Eye className="w-4 h-4 mr-2" />
                         View Items
                       </DropdownMenuItem>
@@ -271,12 +310,14 @@ export function CategoriesContent({
           >
             <div className="flex flex-col items-center text-center space-y-3">
               {/* Drag Handle */}
-              <button
-                className="cursor-grab hover:cursor-grabbing opacity-40 hover:opacity-100 transition-opacity"
-                aria-label="Reorder category"
-              >
-                <GripVertical className="w-5 h-5" />
-              </button>
+              <div className="w-full flex justify-center">
+                <button
+                  className="flex items-center justify-center cursor-grab hover:cursor-grabbing opacity-40 hover:opacity-100 transition-opacity"
+                  aria-label="Reorder category"
+                >
+                  <GripVertical className="w-5 h-5" />
+                </button>
+              </div>
 
               {/* Emoji + Name */}
               <div>
@@ -286,7 +327,7 @@ export function CategoriesContent({
               </div>
 
               {/* Stats */}
-              <div className="flex items-center gap-4 text-sm">
+              <div className="flex items-center text-sm">
                 <Badge variant="secondary">{category.itemCount} items</Badge>
                 <div className="flex flex-wrap gap-1 justify-center">
                   {category.menuNames.slice(0, 2).map((menu, index) => (
@@ -322,15 +363,65 @@ export function CategoriesContent({
         ))}
       </div>
 
-      {/* Delete Confirmation Dialog */}
-      <DeleteConfirmationDialog
-        open={deleteDialogOpen}
-        onOpenChange={setDeleteDialogOpen}
-        onConfirm={handleDeleteConfirm}
-        entityType="category"
-        entityName={categoryToDelete?.name || ""}
-        variant="simple"
-      />
+      {/* Simple Delete Confirmation Modal */}
+      {showDeleteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          {/* Backdrop */}
+          <div 
+            className="absolute inset-0 bg-black/50" 
+            onClick={handleCancelDelete}
+          />
+          
+          {/* Modal */}
+          <div className="relative bg-white rounded-lg shadow-lg p-6 max-w-md w-full mx-4">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="flex-shrink-0 w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
+                <Trash2 className="w-5 h-5 text-red-600" />
+              </div>
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900">
+                  Delete "{categoryToDelete?.name}"?
+                </h3>
+                
+                {categoryToDelete && (categoryToDelete.itemCount > 0 || getItemsInCategory(categoryToDelete.id) > 0) ? (
+                  <div className="mt-2 p-3 bg-amber-50 border border-amber-200 rounded-md">
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-sm font-medium text-amber-800">
+                          This category contains {categoryToDelete.itemCount} item{categoryToDelete.itemCount !== 1 ? 's' : ''}
+                        </p>
+                        <p className="text-xs text-amber-700 mt-1">
+                          Deleting this category will make {categoryToDelete.itemCount} item{categoryToDelete.itemCount !== 1 ? 's' : ''} become uncategorized. The items will remain in your menu but won't be visible to customers until you assign them to a new category. This action cannot be undone.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-sm text-gray-600 mt-2">
+                    This category is empty and can be safely deleted. This action cannot be undone.
+                  </p>
+                )}
+              </div>
+            </div>
+            
+            <div className="flex gap-3 justify-end">
+              <button
+                onClick={handleCancelDelete}
+                className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleConfirmDelete}
+                className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-md hover:bg-red-700 transition-colors"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
